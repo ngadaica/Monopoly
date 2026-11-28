@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="mint" x2=".85" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#b9eac3"/><stop offset="1" stop-color="#5eac85"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".7" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff0a9"/><stop offset=".66" stop-color="#e6b951"/><stop offset="1" stop-color="#ac722b"/>
+    </linearGradient>
+    <linearGradient id="coral" x2=".85" y2=".8" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f5ac8b"/><stop offset="1" stop-color="#c94a44"/>
+    </linearGradient>
+    <linearGradient id="plaster" x2=".85" y2=".8" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff5d8"/><stop offset="1" stop-color="#dfbb81"/>
+    </linearGradient>
+    <linearGradient id="water" x2=".75" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#bce4eb"/><stop offset="1" stop-color="#508aa3"/>
+    </linearGradient>
+    <linearGradient id="cream" x2="1" y2=".8" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fffbed"/><stop offset="1" stop-color="#e5d6aa"/>
+    </linearGradient>
+    <linearGradient id="roof" x2="1" y2=".65" gradientUnits="objectBoundingBox">
+      <stop stop-color="#508778"/><stop offset="1" stop-color="#20594e"/>
+    </linearGradient>
+    <g id="plot">
+      <path d="M4 23 20 15l16 8-16 8z" fill="#162b25" opacity=".21"/>
+      <path d="M4 20 20 12l16 8v5l-16 8-16-8z" fill="#2c6d57"/>
+      <path d="M4 20 20 12l16 8-16 8z" fill="url(#mint)" stroke="#4e9270" stroke-width=".7"/>
+      <path d="M4 20v5l16 8v-5z" fill="#4a9270"/>
+      <path d="m9 20 11-5 11 5-11 5z" fill="none" stroke="#f1f6cc" stroke-width=".7" stroke-dasharray="1.6 1"/>
+      <path d="m20 28 16-8m-31 .7L20 28" fill="none" stroke="#edf4c3" stroke-opacity=".7" stroke-width=".75"/>
+    </g>
+    <g id="tree">
+      <path d="M19 21h3v10h-3z" fill="#9a603c"/>
+      <path d="M20 4 7 23l13 5 13-5z" fill="#236c58"/>
+      <path d="M20 4 7 23l13 5z" fill="url(#mint)"/>
+      <path d="M20 4v24l10-5z" fill="#428f6a"/>
+      <path d="m11 20 9-13" stroke="#dcf3c7" stroke-width=".8" stroke-linecap="round" opacity=".7"/>
+    </g>
+  </defs>
+
+  <symbol id="land" viewBox="0 0 40 36">
+    <use href="#plot"/>
+    <path d="M14 21V6m.6 1h10l-3 3 3 2h-10" stroke="#984348" stroke-width="1.6" stroke-linecap="round" fill="url(#coral)"/>
+    <path d="m24 21 4-2m-3 4 4-2" stroke="#377e5f" stroke-width="1.1" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="house" viewBox="0 0 40 36">
+    <use href="#plot" transform="translate(0 3)"/>
+    <path d="M8 16 20 10l12 6v11l-12 6-12-6z" fill="url(#plaster)" stroke="#855e40" stroke-width=".8"/>
+    <path d="M20 17v16l12-6V16z" fill="#bd9066"/>
+    <path d="m5 17 9-11 7 9 12-3v4l-13 7z" fill="#254d42"/>
+    <path d="M5 16 14 5l13-2-9 10-3 6z" fill="url(#roof)"/>
+    <path d="m14 5 13-2 9 10-14 6z" fill="#366d58"/>
+    <path d="M14 5 22 19l14-6M6 17l8-11" stroke="#83b398" stroke-width=".9" fill="none"/>
+    <path d="m11 22 4 2v4l-4-2zm13 2 5-2v4l-5 2z" fill="#576e65"/>
+    <path d="m16 26 3 2v4l-3-2z" fill="#a34939"/>
+  </symbol>
+  <symbol id="hotel" viewBox="0 0 40 36">
+    <use href="#plot" transform="translate(0 3)"/>
+    <path d="M9 10 21 5l12 5v16l-12 7-12-6z" fill="url(#coral)" stroke="#804543" stroke-width=".8"/>
+    <path d="M21 13v20l12-7V10z" fill="#aa4c46"/>
+    <path d="M8 9 20 3l14 6v3l-13 6-13-6z" fill="#b47b43"/>
+    <path d="M8 9 20 3l14 6-13 6z" fill="url(#gold)" stroke="#956833" stroke-width=".65"/>
+    <path d="m12 17 4 2v3l-4-2zm0 6 4 2v3l-4-2zm12-3 5-2v3l-5 2zm0 6 4-2v3l-4 2z" fill="#ffe2a5"/>
+    <path d="m11 28 7 3m11-1 6-3" stroke="#fff5d8" stroke-opacity=".75" stroke-width="1"/>
+  </symbol>
+  <symbol id="chance" viewBox="0 0 40 36">
+    <path d="m5 12 19-7 11 19-19 8z" fill="#57472d" opacity=".23"/>
+    <path d="m8 10 18-6 8 20-18 7z" fill="#ab7636"/>
+    <path d="M9 9 26 3l8 20-18 7z" fill="url(#gold)" stroke="#aa7436" stroke-width="1"/>
+    <path d="m21 8 1.5 5.3 5.3 1.5-5.3 1.5-1.5 5.3-1.6-5.3-5.3-1.5 5.3-1.5z" fill="#fff6cc" stroke="#aa7436" stroke-width=".75"/>
+    <path d="M9 10 16 29l17-6" stroke="#fff5bf" stroke-width=".9" fill="none"/>
+  </symbol>
+  <symbol id="post" viewBox="0 0 40 36">
+    <path d="m4 14 24-6 9 16-24 6z" fill="#284459" opacity=".25"/>
+    <path d="M6 12 29 6l7 15v3l-24 6-6-15z" fill="#3d6d89"/>
+    <path d="m6 12 23-6 7 15-24 6z" fill="url(#water)" stroke="#4a7d95" stroke-width=".8"/>
+    <path d="m6 12 16 6 7-12m-17 21 27-29m-18 19 15 4" stroke="#e6f4e9" stroke-width="1" fill="none"/>
+    <path d="m29 17 3-.7 1 2.4-3 .8z" fill="#fff4bf"/>
+  </symbol>
+  <symbol id="park" viewBox="0 0 40 36">
+    <use href="#plot" transform="translate(0 3)"/>
+    <use href="#tree" transform="translate(-4 -3) scale(.9)"/>
+    <use href="#tree" transform="translate(13 4) scale(.65)"/>
+  </symbol>
+  <symbol id="transit" viewBox="0 0 40 36">
+    <path d="m4 27 22-10 10 5-22 11z" fill="#8f8062"/>
+    <path d="m6 25 21-10m-15 14 21-10" stroke="#44574e" stroke-width="1.2"/>
+    <path d="M6 14c0-2 1-4 3-5l17-6c4 0 7 3 7 6v12l-21 9-6-4z" fill="url(#plaster)" stroke="#746344" stroke-width=".8"/>
+    <path d="M6 15v10l6 5V18z" fill="#a1463f"/>
+    <path d="m12 18 21-9v11l-21 10z" fill="#ca6951"/>
+    <path d="m13 19 5-2v4l-5 2zm7-3 5-2v4l-5 2zm7-3 4-2v4l-4 2zM7 15l4 3v5l-4-3z" fill="#deedf0"/>
+    <path d="m13 26 17-7" stroke="#ffe6a5" stroke-width="1"/>
+  </symbol>
+  <symbol id="service" viewBox="0 0 40 36">
+    <use href="#plot"/>
+    <path d="m22 4-12 16h9l-3 12 15-18h-9l4-10z" fill="#946432"/>
+    <path d="M20 3 8 19h9l-3 13 15-18h-9l5-11z" fill="url(#gold)" stroke="#ab7538" stroke-width=".9"/>
+    <path d="m20 4-9 13" stroke="#fff7d5" stroke-width="1" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="start" viewBox="0 0 40 36">
+    <use href="#plot"/>
+    <path d="M9 17v5l12 5v-5l6 3 9-9v-5l-9 9-6-3v5z" fill="#28634b"/>
+    <path d="m9 17 11-6 6 3V8l10 3-9 9-6-3v5z" fill="url(#cream)" stroke="#569576" stroke-width=".8"/>
+  </symbol>
+  <symbol id="tax" viewBox="0 0 40 36">
+    <path d="m9 8 20-4 4 22-4-1-3 4-4-2-3 4-4-2-3 4z" fill="#8a6f4d"/>
+    <path d="m8 7 20-4 4 22-4-1-3 4-4-2-3 4-4-2-3 4z" fill="url(#cream)" stroke="#a48d66" stroke-width=".8"/>
+    <path d="m13 12 12-3m-11 8 12-3m-11 8 7-2" stroke="#795e44" stroke-width="1.2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="jail" viewBox="0 0 40 36">
+    <use href="#plot"/>
+    <path d="M11 15V9a7 7 0 0 1 14 0v6h-3V9a4 4 0 0 0-8 0v6z" fill="url(#plaster)" stroke="#806440" stroke-width=".9"/>
+    <path d="m9 15 19-3 4 4v11l-19 4-4-4z" fill="#8a5945" stroke="#674735" stroke-width=".8"/>
+    <path d="m9 15 19-3v12l-19 4z" fill="url(#gold)"/>
+    <path d="M16 20a2 2 0 1 1 3 2v3l-2 .4v-3z" fill="#614b39"/>
+  </symbol>
+
+  <symbol id="hat" viewBox="0 0 40 36">
+    <path d="M4 25c2-5 7-8 16-9 10 1 13 4 16 9-2 4-10 7-16 7S7 29 4 25Z" fill="#663637" opacity=".35"/>
+    <path d="M4 23 20 7l16 16c-2 4-10 6-16 6S6 27 4 23z" fill="url(#gold)" stroke="#ac7238" stroke-width="1"/>
+    <path d="M20 7 15 27c6 2 16 .5 21-4z" fill="#bc813d" opacity=".58"/>
+    <path d="M9 19c4 3 9 3 16 2m-13-5c3 2 7 2 10 1" fill="none" stroke="#fff0ab" stroke-width="1.15" stroke-linecap="round"/>
+    <path d="M5 23c6 6 24 7 30 0" fill="none" stroke="#744b32" stroke-width=".85"/>
+  </symbol>
+  <symbol id="scooter" viewBox="0 0 40 36">
+    <ellipse cx="20" cy="29" rx="17" ry="3" fill="#1d3945" opacity=".35"/>
+    <circle cx="9" cy="25" r="5" fill="#30434c" stroke="#f3e6c6" stroke-width="1"/>
+    <circle cx="31" cy="25" r="5" fill="#30434c" stroke="#f3e6c6" stroke-width="1"/>
+    <path d="M5 23c3-7 7-8 14-6l2 5h3l4-9h5l-2 10-10 3H7z" fill="url(#water)" stroke="#3e7390" stroke-width=".85"/>
+    <path d="M14 16h8m5-7h5l1 5m-18 6h7" stroke="#f8e7bd" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <circle cx="31" cy="26" r="1.4" fill="#afc4c8"/><circle cx="9" cy="26" r="1.4" fill="#afc4c8"/>
+  </symbol>
+  <symbol id="boat" viewBox="0 0 40 36">
+    <path d="M4 26 20 18l16 8-16 6z" fill="#3d6a7c" opacity=".65"/>
+    <path d="M5 23 32 20l4 2-5 7-16 2z" fill="url(#coral)" stroke="#7b4c47" stroke-width=".85"/>
+    <path d="M21 6v17m0-16 9 12H21zm-1 2-9 11 9-1z" fill="url(#cream)" stroke="#976d47" stroke-width=".8"/>
+    <path d="M6 25l8 2 18-4" stroke="#ffd89c" stroke-width="1" fill="none"/>
+  </symbol>
+  <symbol id="kite" viewBox="0 0 40 36">
+    <path d="M20 24c4 0 8 1 8 5s-6 2-7 5" stroke="#fff1bd" stroke-width="1.35" fill="none"/>
+    <path d="m19 5 12 9-10 13-12-9z" fill="#324e46" opacity=".28"/>
+    <path d="m17 4 12 9-10 13-12-9z" fill="url(#coral)" stroke="#984142" stroke-width="1"/>
+    <path d="m17 4 2 22-12-9z" fill="#f1ca77"/>
+    <path d="m17 4 2 22m-12-9 22-4" fill="none" stroke="#fff0be" stroke-width=".8"/>
+  </symbol>
+
+  <symbol id="district" viewBox="0 0 240 143">
+    <path d="m18 95 106-55 99 51-106 54z" fill="#0b352e" opacity=".58"/>
+    <path d="m20 88 104-54 98 48v10l-104 51-98-46z" fill="#326752"/>
+    <path d="m20 88 104-54 98 48-104 51z" fill="#d1bb87" stroke="#b0ad79" stroke-width="1"/>
+    <path d="m20 88 98 45v10L20 97z" fill="#4a8067"/>
+    <path d="m38 85 85-44 82 43-86 42z" fill="#83aa80"/>
+    <path d="m49 74 89 46m-77-24 97-49m-73 64 98-48m-71-15 82 43" stroke="#f1e2b5" stroke-width="8" fill="none"/>
+    <path d="m50 74 89 46m-77-24 94-48m-70 62 97-47" stroke="#bda77c" stroke-width=".8" stroke-dasharray="3 3" fill="none"/>
+    <path d="m161 95 25-12 13 7-24 12z" fill="#588ca4" stroke="#ceeadb" stroke-width="1.2"/>
+    <use href="#hotel" x="92" y="2" width="57" height="67"/>
+    <use href="#house" x="52" y="39" width="48" height="48"/>
+    <use href="#land" x="32" y="58" width="33" height="33"/>
+    <use href="#park" x="128" y="38" width="51" height="49"/>
+    <use href="#house" x="139" y="60" width="43" height="43"/>
+    <use href="#house" x="82" y="71" width="49" height="48"/>
+    <use href="#transit" x="62" y="82" width="36" height="33"/>
+    <use href="#boat" x="164" y="72" width="28" height="28"/>
+    <path d="m24 90 94 44m1 0 99-49" fill="none" stroke="#fff1b8" stroke-opacity=".7" stroke-width="1.1" stroke-linecap="round"/>
+  </symbol>
+</svg>

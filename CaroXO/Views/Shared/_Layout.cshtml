@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f6ef" />
+    <title>@ViewData["Title"] | Hội Bàn Cờ</title>
+    <link rel="icon" type="image/svg+xml" href="~/board-club.svg" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="masthead">
+        <div class="shell masthead-inner">
+            <a class="brand" asp-controller="Home" asp-action="Index">
+                <img src="~/board-club.svg" width="38" height="38" alt="" />
+                <span>Hội Bàn Cờ</span>
+            </a>
+            <nav class="top-nav" aria-label="Điều hướng chính">
+                <a asp-controller="Home" asp-action="Index" asp-fragment="tro-choi">Trò chơi</a>
+                <button type="button" data-open-guide>Luật chơi</button>
+            </nav>
+            <a class="button header-action" asp-controller="Home" asp-action="Index" asp-fragment="tro-choi">Vào bàn <span aria-hidden="true">↗</span></a>
+        </div>
+    </header>
+    @RenderBody()
+    <footer class="shell footer">
+        <a class="brand" asp-controller="Home" asp-action="Index">
+            <img src="~/board-club.svg" width="28" height="28" alt="" />
+            <span>Hội Bàn Cờ</span>
+        </a>
+        <span>Ba trò chơi · Một bàn tụ họp</span>
+    </footer>
+    <dialog id="guide" class="guide" aria-labelledby="guide-title">
+        <div class="dialog-head">
+            <h2 id="guide-title">Luật chơi</h2>
+            <form method="dialog"><button class="icon-button" aria-label="Đóng">×</button></form>
+        </div>
+        <div id="guide-body"></div>
+    </dialog>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,48 @@
+.pool-page { padding-top: 25px; padding-bottom: 35px; }
+.pool-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 10px 0 18px; }
+.pool-heading h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.65rem); line-height: 1; }
+.pool-actions { display: flex; gap: 8px; }
+.pool-settings { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; margin-bottom: 15px; }
+.pool-settings label { display: grid; gap: 4px; font-size: .82rem; font-weight: 750; }
+.pool-settings select { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fffdf6; color: inherit; font: inherit; }
+.pool-room { color: #edf7f3; background: #101f21; border: 1px solid #314647; border-radius: 22px; overflow: hidden; box-shadow: 0 18px 38px #132b2426; }
+.pool-scoreboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 15px 20px; background: #17292b; border-bottom: 1px solid #304445; }
+.pool-scoreboard[data-practice] { grid-template-columns: 1fr; }
+.pool-player { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 10px; min-width: 0; padding: 9px 11px; border: 1px solid #3d5050; border-radius: 12px; }
+.pool-player[data-active] { background: #213d3a; border-color: #80c7ae; }
+.pool-seat-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #3b4b4e; font-weight: 800; }
+.pool-player[data-active] .pool-seat-icon { background: #9be0c6; color: #152d28; }
+.pool-player strong, .pool-group { display: block; white-space: nowrap; }
+.pool-group { font-size: .78rem; color: #bbcdca; }
+.pool-balls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.pool-ball { display: grid; place-items: center; width: 19px; height: 19px; border: 1px solid #ffffff45; border-radius: 50%; background: radial-gradient(circle at 35% 26%, #ffffff7a, transparent 46%), var(--ball); box-shadow: inset -2px -3px 4px #0006; }
+.pool-ball.is-striped { background: radial-gradient(circle at 35% 26%, #ffffff7a, transparent 46%), linear-gradient(#f6f1e4 26%, var(--ball) 27% 72%, #f6f1e4 73%); }
+.pool-ball span { display: grid; place-items: center; min-width: 11px; height: 11px; border-radius: 50%; background: #f6f1e4; color: #191c1d; font: 800 8px/1 system-ui; }
+.pool-stage { background: radial-gradient(ellipse at 50% 40%, #284240, #162729 67%, #101b1e); }
+#pool-table { display: block; width: 100%; height: auto; max-width: 1060px; margin-inline: auto; touch-action: pan-y; }
+#pool-table[data-interactive] { cursor: crosshair; }
+#pool-table:focus-visible { outline: 2px solid #a6ead1; outline-offset: -5px; }
+.pool-console { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; gap: 18px; background: #17292b; border-top: 1px solid #304445; }
+.pool-message h2 { margin: 0 0 4px; font: 750 1.14rem/1.2 system-ui, sans-serif; }
+.pool-message p { margin: 0; color: #bfceca; font-size: .87rem; }
+.pool-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pool-controls select { max-width: 100%; padding: 7px; color: #e8f4ef; background: #223e3c; border: 1px solid #536c63; border-radius: 8px; }
+.pool-power { display: grid; grid-template-columns: 1fr auto; gap: 4px 15px; color: #d6e5df; font-size: .8rem; }
+.pool-power output { color: #a9ebd2; font-variant-numeric: tabular-nums; }
+.pool-power input { grid-column: 1 / -1; width: min(138px, 100%); margin: 0; accent-color: #9be0c6; }
+.pool-shoot { padding: 10px 16px; color: #102720; background: #9be0c6; border: 1px solid transparent; border-radius: 9px; font: inherit; font-weight: 750; cursor: pointer; }
+.pool-shoot:hover:not(:disabled) { background: #c1f4e0; }
+.pool-shoot:disabled { opacity: .46; cursor: default; }
+.pool-help { margin: 14px 0 0; color: var(--muted); font-size: .9rem; }
+
+@media (max-width: 720px) {
+    .pool-page { width: calc(100% - 24px); }
+    .pool-room { border-radius: 14px; }
+    .pool-scoreboard { gap: 6px; padding: 8px; }
+    .pool-player { grid-template-columns: auto minmax(0, 1fr); padding: 6px; gap: 5px; font-size: .8rem; }
+    .pool-seat-icon { width: 25px; height: 25px; }
+    .pool-balls { grid-column: 1 / -1; justify-content: flex-start; }
+    .pool-console { flex-direction: column; align-items: stretch; gap: 10px; padding: 11px; }
+    .pool-controls { justify-content: space-between; }
+    .pool-heading .button { min-height: 36px; padding: 7px 10px; font-size: .78rem; white-space: nowrap; }
+}

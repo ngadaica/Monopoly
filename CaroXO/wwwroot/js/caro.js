@@ -1,26 +1,26 @@
 export const caroSize = 15;
-const directions = [[0, 1], [1, 0], [1, 1], [1, -1]];
-const onBoard = (row, col) => row >= 0 && row < caroSize && col >= 0 && col < caroSize;
+export const caroDirections = [[0, 1], [1, 0], [1, 1], [1, -1]];
+export const onCaroBoard = (row, col) => row >= 0 && row < caroSize && col >= 0 && col < caroSize;
 
 export function newCaro() {
     return { cells: Array(caroSize ** 2).fill(''), player: 'X', history: [], line: [], result: '' };
 }
 
-function winningLine(cells, cell, mark) {
+export function winningLine(cells, cell, mark) {
     const row = Math.floor(cell / caroSize);
     const col = cell % caroSize;
-    for (const [dr, dc] of directions) {
+    for (const [dr, dc] of caroDirections) {
         const line = [cell];
         let blockedEnds = 0;
         for (const sign of [-1, 1]) {
             let r = row + dr * sign;
             let c = col + dc * sign;
-            while (onBoard(r, c) && cells[r * caroSize + c] === mark) {
+            while (onCaroBoard(r, c) && cells[r * caroSize + c] === mark) {
                 line.push(r * caroSize + c);
                 r += dr * sign;
                 c += dc * sign;
             }
-            if (!onBoard(r, c) || cells[r * caroSize + c]) blockedEnds++;
+            if (!onCaroBoard(r, c) || cells[r * caroSize + c]) blockedEnds++;
         }
         if (line.length === 5 && blockedEnds < 2) return line;
     }

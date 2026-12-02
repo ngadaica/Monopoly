@@ -1,3 +1,6 @@
+using CaroXO;
+using Microsoft.AspNetCore.StaticFiles;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -15,7 +18,20 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();
+var contentTypes = new FileExtensionContentTypeProvider();
+contentTypes.Mappings[".gltf"] = "model/gltf+json";
+contentTypes.Mappings[".glb"] = "model/gltf-binary";
+app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypes });
+app.UseStaticFiles(new StaticFileOptions
+{
+    RequestPath = GameModuleAssets.RequestPath,
+    ContentTypeProvider = contentTypes,
+    OnPrepareResponse = context =>
+    {
+        if (Path.GetExtension(context.File.Name).Equals(".js", StringComparison.OrdinalIgnoreCase))
+            context.Context.Response.Headers.CacheControl = "no-cache";
+    }
+});
 
 app.UseRouting();
 

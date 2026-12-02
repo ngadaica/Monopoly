@@ -1,17 +1,26 @@
-import { newCaro, playCaro, undoCaro, caroSize } from './caro.js';
+import { newCaro, playCaro, undoCaro, caroSize } from './caro.js?v=2';
 import { newHorse, rollHorse, moveHorse, teamNames } from './horse.js?v=3';
 import {
-    newCity, rollCity, leaveCityJail, buyCity, openAuction, bidCity, manageCity,
-    validTrade, tradeCity, settleCity, bankruptCity, advanceCityTurn, cityTiles
-} from './city.js?v=4';
-import { cityCardSeedLimit } from './city-cards.js';
+    newCity, cityActiveSeat, applyCityMove, updateCityClock, validTrade, cityTiles, cityCanRollCore
+} from './city.js?v=6';
+import { setupCityCoreDialog } from './city-core-view.js';
 import { cityArt } from './city-icons.js?v=2';
-import { setupCityStickers } from './city-stickers.js';
-import { setupCityView } from './city-view.js?v=1';
-import { renderCaro, renderHorse, renderCity, setupTradeForm, dieFaces } from './boards.js?v=9';
-import { createRoom, joinRoom, saveMember, loadMember, forgetMember, RoomConnection } from './rooms.js?v=8';
+import { setupStickers } from './stickers.js?v=3';
+import { setupCityView } from './city-view.js?v=10';
+import { renderCaro, renderHorse, renderCity, setupTradeForm, setupCityAssetList, dieFaces } from './boards.js?v=16';
+import { createRoom, joinRoom, saveMember, loadMember, forgetMember, copyRoomInvite, RoomConnection } from './rooms.js?v=19';
+import { newChess, playChess, claimChessDraw } from './chess-game.js?v=2';
+import { newXiangqi, playXiangqi } from './xiangqi-game.js?v=2';
+import { duelLayout } from './duel-art.js';
+import { setupDuelView } from './duel-view.js?v=4';
+import { computerLevels, computerSeat, firstComputerMove, setupDuelComputer } from './duel-computer.js?v=1';
+import { chooseCaroMove, chooseHorseMove, chooseCityAction } from './board-computer.js?v=5';
+import { cardGames, cardRules, shuffledDeck, computerCardMove } from './card-games.js';
+import { setupCardTableView } from './card-table-view.js';
+import { applyChessPause, chessIsPaused, chessSecondsLeft, expireChessTurn, isChessPauseAction, startChessTurn } from './chess-clock.js?v=2';
 
 const games = {
+    ...cardGames,
     caro: {
         title: 'Cờ caro XO', make: newCaro,
         rules: [
@@ -35,7 +44,36 @@ const games = {
             'Sở hữu trọn một nhóm màu để xây nhà đều giữa các lô. Bốn nhà có thể nâng lên khách sạn. Chạm một ô để xem thông tin, xây, bán công trình, thế chấp hoặc chuộc lại.',
             'Có thể đề nghị đổi tiền và tài sản. Người nhận phải đồng ý. Nếu thiếu tiền trả nợ, hãy bán công trình, thế chấp hoặc giao dịch trước khi tuyên bố phá sản.',
             'Khi xử lý xong nước đi, lượt tự chuyển. Tung đôi được tung tiếp. Tung đôi ba lần liên tiếp hoặc gặp ô Vào trại sẽ vào nhà tạm giữ. Để ra, dùng thẻ, nộp 50 hoặc tung đôi. Sau ba lượt không ra đôi, phải nộp 50.',
-            'Người còn lại cuối cùng thắng. Hai bộ Cơ hội và Bưu thiếp có 28 thẻ, gồm thưởng tiền, phí bất ngờ, di chuyển và tình huống giữa người chơi.'
+            'Người trụ lại cuối cùng thắng. Cơ hội và Khí vận có 16 thẻ mỗi bộ. Lá đã xử lý về cuối bộ, trừ thẻ miễn phí ra tù được giữ cho đến khi dùng.'
+        ]
+    },
+    'ty-phu-roguelite': {
+        title: 'Cờ tỷ phú Roguelite', make: newCity,
+        rules: [
+            'Chọn nhân vật và nhiệm vụ bí mật. Hoàn thành nhiệm vụ để nhận thưởng và được chọn nhiệm vụ mới ở lượt sau.',
+            'Chọn một lõi trước khi tung lần đầu và ở phút 4, 10, 17, 25, 34. Mỗi lần có 30 giây, một lần Roll miễn phí và có thể dùng thêm một vé trong cả ván. Lõi được giữ đến hết ván.',
+            'Qua Khởi hành nhận 200. Pháp sư dịch chuyển bằng kỹ năng thì không nhận thưởng qua Khởi hành.',
+            'Cứ ba vòng lượt có một sự kiện tác động toàn bàn, báo trước một vòng. Dừng ở Công viên để mua vật phẩm. Mỗi người mang tối đa ba món.',
+            'Chọn lô đất của bạn để gắn một đặc tính với giá 130. Đặc tính đi theo lô đất khi đổi chủ.',
+            'Người đứng cuối có tài sản ròng thấp hơn một nửa trung vị của đối thủ được thêm 50 khi qua Khởi hành và được vay cứu trợ một lần khi thiếu tiền. Dừng ở đất của người giàu nhất được thưởng 150 trước khi trả thuê, tối đa một lần mỗi vòng lượt.',
+            'Áp lực tiền thuê và phí tăng dần từ phút 20. Sau 45 phút, người còn trụ có tài sản ròng cao nhất thắng. Nếu bằng điểm, ưu tiên tiền mặt rồi thứ tự chỗ ngồi.'
+        ]
+    },
+    'co-vua': {
+        title: 'Cờ vua', make: () => newChess(),
+        rules: [
+            'Trắng đi trước. Mỗi lượt có 65 giây, kể cả khi chọn quân phong cấp hoặc đang chờ trả lời đề nghị hòa. Hết giờ thì thua.',
+            'Chọn quân để xem các nước hợp lệ. Không được để vua mình bị chiếu. Chiếu hết thì thắng.',
+            'Có nhập thành, bắt tốt qua đường và phong cấp thành hậu, xe, tượng hoặc mã.',
+            'Có thể yêu cầu hòa khi lặp thế ba lần hoặc qua 50 nước mỗi bên không đi tốt và không bắt quân. Lặp thế năm lần, 75 nước, bí nước hoặc không đủ quân chiếu hết sẽ tự xử hòa.'
+        ]
+    },
+    'co-tuong': {
+        title: 'Cờ tướng', make: () => newXiangqi(),
+        rules: [
+            'Đỏ đi trước. Tướng và sĩ ở trong cung, tượng không qua sông, mã bị cản nếu vướng chân, pháo cần đúng một quân làm ngòi để bắt.',
+            'Tốt đi thẳng, qua sông được đi ngang. Hai tướng không được đối mặt trên cùng một cột trống. Bên bị chiếu bí hoặc hết nước hợp lệ sẽ thua.',
+            'Khi lặp thế ba lần, bàn xử chiếu dai và các trường hợp đuổi một quân phổ biến. Nếu hai bên có mức vi phạm như nhau thì hòa. Không bắt quân trong 50 nước mỗi bên thì hòa.'
         ]
     }
 };
@@ -44,7 +82,23 @@ const lobby = document.querySelector('#lobby');
 const play = document.querySelector('#play');
 const title = document.querySelector('#game-title');
 const board = document.querySelector('#board');
-const cityView = setupCityView(board, selectCityTile);
+const cityView = setupCityView(selectCityTile);
+const cityCoreDialog = setupCityCoreDialog(submitCityCore);
+const duelView = setupDuelView(board, dispatch);
+const cardTableView = setupCardTableView();
+const computer = setupDuelComputer(playComputerMove);
+const duelModes = document.querySelector('#duel-modes');
+const humanModeLink = document.querySelector('#duel-human-mode');
+const computerModeLink = document.querySelector('#duel-computer-mode');
+const levelSetting = document.querySelector('#duel-level-setting');
+const levelSelect = document.querySelector('#duel-ai-level');
+const computerNoticeOutput = document.querySelector('#duel-ai-notice');
+const chessClock = document.querySelector('#chess-turn-clock');
+const chessClockValue = document.querySelector('#chess-clock-value');
+const chessPauseControls = document.querySelector('#chess-pause-controls');
+const chessPauseButton = document.querySelector('#chess-pause-button');
+const chessPauseDecline = document.querySelector('#chess-pause-decline');
+const chessPauseStatus = document.querySelector('#chess-pause-status');
 const countInput = document.querySelector('#player-count');
 const settings = document.querySelector('#player-setting');
 const restart = document.querySelector('#restart');
@@ -60,31 +114,69 @@ const cityEventTitle = document.querySelector('#city-event-title');
 const cityEventStory = document.querySelector('#city-event-story');
 const cityEventEffect = document.querySelector('#city-event-effect');
 const cityEventAnnouncement = document.querySelector('#city-event-announcement');
-const cityStickers = setupCityStickers(sendCitySticker);
+const cityModePicker = document.querySelector('#city-mode-picker');
+const stickers = setupStickers(sendSticker, stickerIdentity);
+const computerStickerReplies = ['comeback', 'bold', 'all-planned', 'bravo'];
 const tradeDialog = document.createElement('dialog');
-tradeDialog.className = 'guide';
+tradeDialog.className = 'guide city-game-dialog';
 tradeDialog.setAttribute('aria-labelledby', 'trade-title');
 document.body.append(tradeDialog);
+let refreshAssetList;
+tradeDialog.addEventListener('close', () => {
+    if (!tradeDialog.open) refreshAssetList = null;
+});
 
 let gameKey = null;
 let game = null;
 let connection = null;
 let route = '';
 let selected = 0;
-let tradeOffer = null;
 let roomMessage = '';
 let roomBusy = false;
 let roomEnded = false;
 let roomTarget = '';
+let againstComputer = false;
+let computerLevel = 'medium';
+let computerNotice = '';
+let boardComputerTimer;
+let boardComputerReadyAt = 0;
+let chessClockTimer;
+let cityClockTimer;
 let generation = 0;
 let diceOverlayTimer;
 let cityEventTimer;
 let stickerReadyAt = 0;
+let stickerReplyTimer;
+let stickerReplyIndex = 0;
+let cardRevealSeat = null;
+let citySecretsSeat = null;
+let snapCity = false;
 const offline = new Map();
-const gameCount = () => gameKey === 'caro' ? 2 : Number(countInput.value);
 const die = () => 1 + Math.floor(Math.random() * 6);
-const isCity = () => gameKey === 'ty-phu';
+const citySeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+const isRoguelite = () => gameKey === 'ty-phu-roguelite';
+const isCity = () => gameKey === 'ty-phu' || isRoguelite();
+const isChess = () => gameKey === 'co-vua';
+const isDuel = () => isChess() || gameKey === 'co-tuong';
+const isCards = () => Object.hasOwn(cardGames, gameKey);
+const fixedSeats = () => gameKey === 'caro' || isDuel();
+const gameCount = () => fixedSeats() || (againstComputer && !isCards()) ? 2 : Number(countInput.value);
+const sharedCardScreen = () => isCards() && !againstComputer && !connection && !roomTarget;
+const localMatchKey = () => againstComputer ? gameKey + '/may' : gameKey;
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{6}$/;
+
+try {
+    const saved = localStorage.getItem('hoi-ban-co.duel-ai-level');
+    if (computerLevels.includes(saved)) computerLevel = saved;
+} catch { /* The difficulty still applies for this visit. */ }
+levelSelect.value = computerLevel;
+levelSelect.addEventListener('change', () => {
+    if (!againstComputer || !computerLevels.includes(levelSelect.value)) return;
+    computerLevel = levelSelect.value;
+    try { localStorage.setItem('hoi-ban-co.duel-ai-level', computerLevel); }
+    catch { /* The difficulty still applies for this visit. */ }
+    draw();
+});
 
 function hideDiceRoll() {
     window.clearTimeout(diceOverlayTimer);
@@ -92,17 +184,14 @@ function hideDiceRoll() {
     diceAnnouncement.textContent = '';
 }
 
-function showDiceRoll(values, afterRoll) {
+function showDiceRoll(values, duration = 1900) {
     hideDiceRoll();
     const total = values.reduce((sum, value) => sum + value, 0);
     diceOverlayFaces.innerHTML = dieFaces(values);
     diceOverlayTotal.textContent = (values.length > 1 ? 'Tổng ' : '') + total + ' nút';
     diceAnnouncement.textContent = 'Xúc xắc ra ' + values.join(' và ') + (values.length > 1 ? ', tổng ' + total : '') + ' nút.';
     diceOverlay.hidden = false;
-    diceOverlayTimer = window.setTimeout(() => {
-        hideDiceRoll();
-        afterRoll?.();
-    }, 1900);
+    diceOverlayTimer = window.setTimeout(hideDiceRoll, duration);
 }
 
 function hideCityEvent() {
@@ -111,59 +200,108 @@ function hideCityEvent() {
     cityEventAnnouncement.textContent = '';
 }
 
-function showCityEvent({ text, card }) {
+function showCityEvent({ text, card, cards = [] }) {
     const kind = card?.kind ?? 'city';
-    const label = kind === 'chance' ? 'Cơ hội' : kind === 'post' ? 'Bưu thiếp' : 'Phố Việt';
+    const label = kind === 'chance' ? 'Cơ hội' : kind === 'post' ? 'Khí vận' : 'Phố Việt';
     cityEventOverlay.dataset.kind = kind;
     cityEventKind.innerHTML = cityArt(card ? kind : 'land') + label;
     cityEventTitle.textContent = card?.title ?? text;
     cityEventStory.textContent = card?.story ?? '';
-    cityEventEffect.textContent = card?.detail ?? '';
+    cityEventEffect.textContent = cards.length > 1
+        ? cards.map(entry => entry.title + ' — ' + entry.detail).join('\n')
+        : card?.detail ?? '';
     cityEventStory.hidden = cityEventEffect.hidden = !card;
     cityEventAnnouncement.textContent = card ? label + '. ' + card.title + '. ' + card.story + ' ' + card.detail : text;
     cityEventOverlay.hidden = false;
     if (!card) cityEventTimer = window.setTimeout(hideCityEvent, 3600);
 }
 
-function displayMoveFeedback({ dice, event }) {
+function displayMoveFeedback(feedback) {
+    const { dice, event } = feedback;
     hideCityEvent();
-    if (dice) showDiceRoll(dice, event ? () => showCityEvent(event) : undefined);
-    else {
+    if (isCity()) {
+        const { sceneDice, flatDiceDuration, arrivalDelay } = cityView.feedback(feedback);
+        if (dice && !sceneDice) showDiceRoll(dice, flatDiceDuration);
+        else hideDiceRoll();
+        if (sceneDice) diceAnnouncement.textContent = 'Xúc xắc ra ' + dice.join(' và ') + ', tổng ' + (dice[0] + dice[1]) + ' nút.';
+        if (event && arrivalDelay > 0) cityEventTimer = setTimeout(() => showCityEvent(event), arrivalDelay);
+        else if (event) showCityEvent(event);
+    } else if (dice) {
+        showDiceRoll(dice);
+    } else {
         hideDiceRoll();
-        if (event) showCityEvent(event);
     }
 }
 
-function resetGame(count) {
+function resetGame(count, carryWinner = false) {
     hideCityEvent();
     hideDiceRoll();
-    game = games[gameKey].make(count);
+    stopComputer();
+    clearTimeout(stickerReplyTimer);
+    computerNotice = '';
+    citySecretsSeat = null;
+    snapCity = isCity();
+    if (isCards()) {
+        const winner = carryWinner && game?.variant === gameKey ? game.result?.winner ?? null : null;
+        game = connection || roomTarget ? null : cardRules.newGame(gameKey, count, shuffledDeck(), winner);
+        cardRevealSeat = null;
+        cardTableView.reset();
+    } else game = isCity() ? newCity(count, isRoguelite(), citySeed(), !againstComputer && !connection) : games[gameKey].make(count);
+    if (isChess() && !connection && !roomTarget) startChessTurn(game, performance.now());
     selected = 0;
-    tradeOffer = null;
     if (tradeDialog.open) tradeDialog.close();
-    if (!connection && !roomTarget) offline.set(gameKey, { count, game });
+    if (!connection && !roomTarget) offline.set(localMatchKey(), { count, game });
 }
 
 function activeSeat() {
+    if (isCards()) return connection?.cardView?.turn ?? game?.turn ?? 0;
     if (gameKey === 'caro') return game.player === 'X' ? 0 : 1;
-    if (isCity()) return tradeOffer?.partner ?? (game.phase === 'auction' ? game.auction.current : game.turn);
+    if (isCity()) return cityActiveSeat(game);
+    if (gameKey === 'co-tuong' && game.drawOffer != null) return 1 - game.drawOffer;
     return game.turn;
 }
 
+const chessNow = () => connection ? connection.chessNow() : performance.now();
+
+function roomCanSend() {
+    return connection.connected && connection.players === connection.member.capacity && !connection.pending;
+}
+
+function canAnswerChessDraw() {
+    if (!isChess() || game.result || chessIsPaused(game) || game.drawOffer == null || chessSecondsLeft(game, chessNow()) === 0) return false;
+    return connection ? roomCanSend() && connection.member.seat !== game.drawOffer : !roomTarget && !againstComputer;
+}
+
 function controlsAllowed() {
-    return connection ? connection.connected && connection.players === connection.member.capacity &&
-        !connection.pending && connection.member.seat === activeSeat() : !roomTarget;
+    if (isCity() && game.run?.draft) return false;
+    if (isChess() && (game.result || chessIsPaused(game) || chessSecondsLeft(game, chessNow()) === 0)) return false;
+    if (isCards()) {
+        if (connection) return Boolean(connection.cardView && roomCanSend() && connection.member.seat === activeSeat());
+        if (roomTarget) return false;
+        return againstComputer ? activeSeat() === 0 : cardRevealSeat === activeSeat();
+    }
+    if (againstComputer) return activeSeat() !== computerSeat;
+    return connection ? roomCanSend() && connection.member.seat === activeSeat() : !roomTarget;
 }
 
 function transition(type, data, roll, seat) {
     if (type === 'restart') {
-        resetGame(connection ? connection.member.capacity : gameCount());
+        resetGame(connection ? connection.member.capacity : gameCount(), true);
         return true;
     }
+    if (isChess() && type === 'duel-answer') return transitionDuel(type, data, seat);
     if (seat !== activeSeat()) return false;
+    if (isCards()) {
+        const changed = cardRules.play(game, type, data.cards, data.target ?? null, seat);
+        if (changed && game.turn !== seat) cardRevealSeat = null;
+        return changed;
+    }
     if (gameKey === 'caro') {
         if (type === 'mark') return playCaro(game, data.value);
-        if (type === 'undo' && !connection) return undoCaro(game);
+        if (type === 'undo' && !connection) {
+            if (againstComputer && game.cells[game.history.at(-1)] === 'O') undoCaro(game);
+            return undoCaro(game);
+        }
         return false;
     }
     if (gameKey === 'ca-ngua') {
@@ -171,80 +309,215 @@ function transition(type, data, roll, seat) {
         if (type === 'horse') return moveHorse(game, data.value);
         return false;
     }
-    if (tradeOffer) {
-        if (type !== 'trade-answer' || ![0, 1].includes(data.value)) return false;
-        if (data.value) tradeCity(game, tradeOffer);
-        else {
-            game.message = 'Đề nghị giao dịch đã bị từ chối.';
-            game.event = { text: game.message };
-        }
-        tradeOffer = null;
-        return true;
-    }
-    switch (type) {
-        case 'roll': {
-            const moved = rollCity(game, [roll.die, roll.secondDie], roll.card);
-            if (moved) selected = game.players[game.turn].position;
-            return moved;
-        }
-        case 'buy': return buyCity(game);
-        case 'auction': return openAuction(game);
-        case 'bid': return bidCity(game, data.value);
-        case 'jail': return leaveCityJail(game, data.value === 1);
-        case 'manage': return manageCity(game, data.index, data.value);
-        case 'trade-offer':
-            if (!validTrade(game, data)) return false;
-            tradeOffer = data;
-            return true;
-        case 'settle': {
-            const result = settleCity(game);
-            if (result) selected = game.players[game.turn].position;
-            return result;
-        }
-        case 'bankrupt': return bankruptCity(game);
-        default: return false;
-    }
+    if (isDuel()) return transitionDuel(type, data, seat);
+    return false;
 }
 
-function applyMove(type, data, roll, seat) {
-    const previousEvent = game.event;
-    const previousCard = game.drawnCard;
+function transitionDuel(type, data, seat) {
+    if (game.result) return false;
+    if (type === 'duel-answer') {
+        if (game.drawOffer == null || game.drawOffer === seat || ![0, 1].includes(data.value)) return false;
+        game.drawOffer = null;
+        if (data.value === 1) game.result = { winner: null, reason: 'Hai bên đồng ý hòa' };
+        return true;
+    }
+    if (!isChess() && game.drawOffer != null) return false;
+    if (type === 'duel-move') {
+        if (!isChess()) return playXiangqi(game, data);
+        if (!playChess(game, data)) return false;
+        if (game.drawOffer !== seat || game.result) game.drawOffer = null;
+        return true;
+    }
+    if (type === 'duel-claim') return isChess() && claimChessDraw(game, data);
+    if (type === 'duel-offer' && game.drawOffer == null) { game.drawOffer = seat; return true; }
+    if (type === 'duel-resign') {
+        game.result = { winner: 1 - seat, reason: 'Đối thủ chịu thua' };
+        return true;
+    }
+    return false;
+}
+
+function applyMove(type, data, roll, seat, chessAt = isChess() ? performance.now() : null) {
+    if (isCity() && type !== 'restart') {
+        const now = Date.now();
+        updateCityClock(game, now);
+        const feedback = applyCityMove(game, type, data, { dice: [roll?.die, roll?.secondDie] }, seat, now);
+        if (feedback?.position != null) selected = feedback.position;
+        return feedback;
+    }
+    if (isChess() && type !== 'restart') {
+        if (expireChessTurn(game, chessAt)) return null;
+        if (isChessPauseAction(type)) {
+            return applyChessPause(game, type, data.value, seat, chessAt, Boolean(connection)) ? {} : null;
+        }
+        if (chessIsPaused(game)) return null;
+    }
     if (!transition(type, data, roll, seat)) return null;
-    const event = isCity() && game.event && game.event !== previousEvent
-        ? { text: game.event.text, card: game.drawnCard !== previousCard ? game.drawnCard : null }
-        : null;
-    const dice = type === 'roll' ? (isCity() ? game.dice : [game.die]) : null;
-    if (isCity()) advanceCityTurn(game);
-    return { dice, event };
+    if (isChess() && (type === 'duel-move' || type === 'restart')) startChessTurn(game, chessAt);
+    return { dice: type === 'roll' ? [game.die] : null, event: null };
+}
+
+function localMove(type, data, seat) {
+    const roll = ['roll', 'skill'].includes(type) ? { die: die(), secondDie: die() } : null;
+    const feedback = applyMove(type, data, roll, seat);
+    if (!feedback) return false;
+    if (againstComputer && !isDuel()) {
+        computerNotice = '';
+        const delay = feedback.event?.card ? 4300 : feedback.dice ? 2000 : isCity() && feedback.event ? 1150 : 360;
+        boardComputerReadyAt = performance.now() + delay;
+    }
+    draw(feedback);
+    displayMoveFeedback(feedback);
+    return true;
+}
+
+function coreViewer() {
+    return connection?.member.seat ?? (againstComputer ? 0 : cityActiveSeat(game));
+}
+
+function submitCityCore(type, value) {
+    const draft = game.run?.draft;
+    const seat = coreViewer();
+    const offer = draft?.offers[seat];
+    if (!offer?.choices || roomTarget && !connection) return;
+    const data = { value, draft: draft.id, rolls: offer.rolls };
+    if (connection) {
+        if (roomCanSend()) connection.send(type, data);
+    } else if (!localMove(type, data, seat)) draw();
 }
 
 function dispatch(type, data = {}) {
+    const chessPauseAction = isChess() && isChessPauseAction(type);
+    const answerChessDraw = isChess() && type === 'duel-answer';
+    if (answerChessDraw && !canAnswerChessDraw()) return;
     if (connection) {
         if (type === 'undo') return;
-        if (type === 'restart' || controlsAllowed()) connection.send(type, data);
+        if (type === 'restart' || chessPauseAction || answerChessDraw || controlsAllowed()) connection.send(type, data);
         return;
     }
     if (roomTarget) return;
-    const roll = type === 'roll' ? { die: die(), secondDie: die(), card: Math.floor(Math.random() * cityCardSeedLimit) } : null;
-    const feedback = applyMove(type, data, roll, activeSeat());
-    if (!feedback) return;
-    draw();
-    displayMoveFeedback(feedback);
+    const undoAgainstComputer = againstComputer && gameKey === 'caro' && type === 'undo';
+    if (againstComputer && type !== 'restart' && !chessPauseAction && !undoAgainstComputer &&
+        (!controlsAllowed() || type === 'duel-offer' || type === 'duel-answer')) return;
+    if (!localMove(type, data, answerChessDraw ? 1 - game.drawOffer : activeSeat()) && isChess() && game.result) draw();
 }
 
-function roomIdentity(member) {
-    if (gameKey === 'caro') return member.seat === 0 ? 'Quân X' : 'Quân O';
-    if (gameKey === 'ca-ngua') return 'Đội ' + teamNames[game.teams[member.seat]];
-    return 'Người chơi ' + (member.seat + 1);
+function stopBoardComputer() {
+    clearTimeout(boardComputerTimer);
+    boardComputerTimer = undefined;
+}
+
+function stopComputer() {
+    computer.stop();
+    stopBoardComputer();
+    boardComputerReadyAt = 0;
+}
+
+function boardComputerTurn() {
+    if (againstComputer && isCity() && game.run?.draft) return Boolean(game.run.draft.offers[computerSeat]);
+    return againstComputer && !isDuel() && !game.result && game.phase !== 'over' &&
+        (isCards() ? activeSeat() !== 0 : activeSeat() === computerSeat);
+}
+
+function boardComputerAction() {
+    if (isCards()) {
+        const move = computerCardMove(game, computerLevel);
+        return move && { type: move.action, data: { cards: move.cards ?? [], target: move.target ?? null } };
+    }
+    if (isCity()) return chooseCityAction(game, computerLevel, game.tradeOffer, computerSeat);
+    if (gameKey === 'caro') return { type: 'mark', data: { value: chooseCaroMove(game, computerLevel) } };
+    return game.phase === 'roll' ? { type: 'roll', data: {} } :
+        { type: 'horse', data: { value: chooseHorseMove(game, computerLevel) } };
+}
+
+function updateBoardComputer() {
+    if (!boardComputerTurn()) {
+        stopBoardComputer();
+        return;
+    }
+    if (boardComputerTimer !== undefined) return;
+    const expected = game;
+    boardComputerTimer = setTimeout(() => {
+        boardComputerTimer = undefined;
+        if (game !== expected || location.hash.slice(1) !== route || !boardComputerTurn()) return;
+        const action = boardComputerAction();
+        const seat = isCity() && game.run?.draft ? computerSeat : activeSeat();
+        if (!action || !localMove(action.type, action.data, seat)) {
+            computerNotice = 'Máy chưa tìm được nước đi. Bạn có thể bắt đầu ván mới.';
+            renderGameModes();
+        }
+    }, Math.max(300, boardComputerReadyAt - performance.now()));
+}
+
+function playComputerMove(expected, move) {
+    if (!againstComputer || game !== expected || game.result || chessIsPaused(game) ||
+        game.turn !== computerSeat || location.hash.slice(1) !== route) return;
+    let feedback = move && applyMove('duel-move', move, null, computerSeat);
+    if (!feedback && isChess() && (game.result || expireChessTurn(game, chessNow()))) {
+        draw();
+        return;
+    }
+    if (!feedback) {
+        const fallback = firstComputerMove(game);
+        feedback = fallback && applyMove('duel-move', fallback, null, computerSeat);
+        computerNotice = feedback ? 'Bộ tính nước đi gặp lỗi. Máy dùng một nước hợp lệ cho lượt này.'
+            : 'Máy chưa tìm được nước đi. Bạn có thể bắt đầu ván mới.';
+    } else computerNotice = '';
+    if (feedback) draw(feedback);
+    else renderGameModes();
+}
+
+function renderGameModes() {
+    cityModePicker.hidden = !isCity() || Boolean(connection || roomTarget);
+    if (!cityModePicker.hidden) {
+        for (const link of cityModePicker.querySelectorAll('a')) {
+            link.href = '#' + link.dataset.mode + (againstComputer ? '/may' : '');
+            link.setAttribute('aria-current', link.dataset.mode === gameKey ? 'page' : 'false');
+        }
+    }
+    duelModes.hidden = Boolean(roomTarget || connection);
+    if (duelModes.hidden) return;
+    humanModeLink.textContent = fixedSeats() ? 'Hai người' : 'Chơi cùng bạn';
+    humanModeLink.href = '#' + gameKey;
+    computerModeLink.href = '#' + gameKey + '/may';
+    humanModeLink.setAttribute('aria-current', againstComputer ? 'false' : 'page');
+    computerModeLink.setAttribute('aria-current', againstComputer ? 'page' : 'false');
+    levelSetting.hidden = !againstComputer;
+    computerNoticeOutput.textContent = computerNotice;
+    computerNoticeOutput.hidden = !againstComputer || !computerNotice;
+}
+
+function seatName(seat) {
+    if (gameKey === 'caro') return seat === 0 ? 'Quân X' : 'Quân O';
+    if (gameKey === 'ca-ngua') return 'Đội ' + teamNames[game.teams[seat]];
+    if (isDuel()) return 'Quân ' + duelLayout(gameKey).sides[seat].toLowerCase();
+    return 'Người chơi ' + (seat + 1);
+}
+
+function cardSeatName(seat, total) {
+    if (!againstComputer) return connection?.member.seat === seat ? 'Bạn' : 'Người chơi ' + (seat + 1);
+    if (seat === 0) return 'Bạn';
+    return total === 2 ? 'Máy' : 'Máy ' + seat;
+}
+
+function stickerIdentity(seat) {
+    return {
+        label: isCards() ? cardSeatName(seat, connection?.member.capacity ?? game?.hands?.length ?? gameCount()) :
+            againstComputer ? (seat === computerSeat ? 'Máy' : 'Bạn') : seatName(seat),
+        team: gameKey === 'ca-ngua' ? game.teams[seat] : seat,
+        mark: gameKey === 'caro' ? (seat === 0 ? 'X' : 'O') : seat + 1
+    };
 }
 
 function drawOnline() {
+    onlinePanel.hidden = againstComputer;
+    if (againstComputer) return;
     const oldInput = onlinePanel.querySelector('#room-code');
     const previousCode = oldInput?.value;
     if (connection) {
         const { member, players } = connection;
         onlinePanel.innerHTML = '<div><p class="online-heading">Phòng <strong>' + member.code + '</strong> <span class="online-seat">' +
-            roomIdentity(member) + '</span></p><p class="online-message" role="status"></p></div><div class="online-tools">' +
+            seatName(member.seat) + '</span></p><p class="online-message" role="status"></p></div><div class="online-tools">' +
             '<button class="button button-light" data-action="copy">Sao chép liên kết</button>' +
             '<button class="button button-light" data-action="leave">Rời bàn</button></div>';
         onlinePanel.querySelector('.online-message').textContent = roomMessage ||
@@ -257,52 +530,122 @@ function drawOnline() {
             '<button class="button button-light">Vào phòng</button></form></div>';
         onlinePanel.querySelector('#room-code').value = previousCode || roomTarget;
         onlinePanel.querySelector('.online-message').textContent = roomMessage ||
-            (roomTarget ? 'Mở chỗ ngồi trong phòng ' + roomTarget + ' để bắt đầu.' : 'Tạo phòng rồi gửi liên kết cho bạn chơi.');
+            (roomTarget ? 'Vào phòng ' + roomTarget + ' để nhận chỗ ngồi.' : 'Tạo phòng rồi gửi liên kết cho bạn chơi.');
         onlinePanel.querySelectorAll('button').forEach(button => { button.disabled = roomBusy; });
     }
 }
 
-function canSendCitySticker() {
-    return isCity() && (connection ? connection.connected && connection.players >= 2 : !roomTarget);
+function canSendSticker() {
+    return connection ? connection.connected && connection.players >= 2 : !roomTarget;
 }
 
-async function sendCitySticker(stickerId) {
-    if (!canSendCitySticker()) return;
+async function sendSticker(stickerId) {
+    if (!canSendSticker()) return;
     if (Date.now() < stickerReadyAt) {
-        cityStickers.report('Chờ một chút rồi gửi sticker tiếp nhé.');
+        stickers.report('Chờ một chút rồi gửi sticker tiếp nhé.');
         return;
     }
     stickerReadyAt = Date.now() + 1200;
-    cityStickers.report('');
+    stickers.report('');
     const room = connection;
     if (!room) {
-        cityStickers.show({ seat: activeSeat(), stickerId });
+        stickers.show({ seat: againstComputer ? 0 : activeSeat(), stickerId });
+        if (againstComputer) {
+            clearTimeout(stickerReplyTimer);
+            const reply = computerStickerReplies[stickerReplyIndex++ % computerStickerReplies.length];
+            const replySeat = isCards() ? Math.max(1, activeSeat()) : computerSeat;
+            stickerReplyTimer = setTimeout(() => {
+                if (location.hash.slice(1) === route) stickers.show({ seat: replySeat, stickerId: reply });
+            }, 650);
+        }
         return;
     }
     try {
         await room.sendSticker(stickerId);
     } catch (error) {
-        if (connection === room) cityStickers.report(error.status ? error.message : 'Chưa gửi được sticker. Hãy thử lại.');
+        if (connection === room) stickers.report(error.status ? error.message : 'Chưa gửi được sticker. Hãy thử lại.');
     }
 }
 
-function draw() {
-    cityStickers.sync(isCity(), canSendCitySticker());
+function refreshChessClock(tick = false) {
+    clearTimeout(chessClockTimer);
+    const now = isChess() ? chessNow() : null;
+    const left = chessSecondsLeft(game, now);
+    chessClock.hidden = left === null || Boolean(game.result && !game.timedOut);
+    if (chessClock.hidden) return;
+    const value = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    if (value !== chessClockValue.textContent) chessClockValue.textContent = value;
+    chessClock.classList.toggle('low', left <= 10);
+    if (game.result || chessIsPaused(game)) return;
+    if (left > 0) {
+        const delay = game.turnEndsAt - now - (left - 1) * 1000;
+        chessClockTimer = setTimeout(() => refreshChessClock(true), Math.max(10, delay));
+    } else if (tick) draw();
+}
+
+function renderChessPauseControls() {
+    chessPauseControls.hidden = chessClock.hidden || Boolean(game.result);
+    if (chessPauseControls.hidden) return;
+    const paused = chessIsPaused(game);
+    const offer = game.pauseOffer;
+    const sent = offer != null && offer === connection?.member.seat;
+    const received = offer != null && !sent;
+    const disabled = chessSecondsLeft(game, chessNow()) === 0 || Boolean(connection && !roomCanSend());
+    chessPauseButton.disabled = chessPauseDecline.disabled = disabled;
+    chessPauseButton.dataset.action = paused ? 'chess-resume' : offer != null ? 'chess-pause-answer' : 'chess-pause';
+    if (offer == null) delete chessPauseButton.dataset.value;
+    else chessPauseButton.dataset.value = sent ? '0' : '1';
+    chessPauseButton.textContent = paused ? 'Tiếp tục' : sent ? 'Hủy yêu cầu' : received ? 'Đồng ý' : 'Tạm dừng';
+    chessPauseDecline.hidden = !received;
+    chessPauseStatus.hidden = offer == null;
+    const status = sent ? 'Đang chờ đối thủ đồng ý.' : received ? 'Đối thủ đề nghị tạm dừng.' : '';
+    if (chessPauseStatus.textContent !== status) chessPauseStatus.textContent = status;
+}
+
+function draw(feedback, snap = false) {
+    if (isChess() && !connection && !roomTarget) expireChessTurn(game, chessNow());
+    stickers.sync(gameKey, canSendSticker());
     const allowed = controlsAllowed();
     const focused = document.activeElement;
     const focusAction = focused.closest('#board, #game-panel, #online-panel') && focused.dataset.action;
     const focusValue = focused.dataset.value;
-    settings.hidden = gameKey === 'caro' || Boolean(connection || roomTarget);
+    settings.hidden = fixedSeats() || (againstComputer && !isCards()) || Boolean(connection || roomTarget);
     restart.disabled = connection ? roomEnded || connection.member.seat !== 0 || connection.pending ||
         !connection.connected || connection.players < connection.member.capacity : Boolean(roomTarget);
-    if (gameKey === 'caro') renderCaro(game, allowed);
-    else if (gameKey === 'ca-ngua') renderHorse(game, allowed);
+    if (isCards()) {
+        const viewer = connection?.member.seat ?? (againstComputer ? 0 : activeSeat());
+        const view = connection ? connection.cardView : cardRules.project(game, viewer);
+        cardTableView.update(view, { title: games[gameKey].title, name: cardSeatName, viewer, canPlay: allowed,
+            concealed: sharedCardScreen() && cardRevealSeat !== viewer,
+            total: connection?.member.capacity ?? (roomTarget ? null : gameCount()) });
+    }
+    else if (gameKey === 'caro') renderCaro(game, allowed, againstComputer);
+    else if (gameKey === 'ca-ngua') renderHorse(game, allowed, againstComputer);
+    else if (isDuel()) {
+        document.querySelector('#board-frame').setAttribute('aria-label', games[gameKey].title);
+        duelView.update(game, allowed, againstComputer ? 0 : connection?.member.seat, snap, againstComputer, canAnswerChessDraw());
+    }
     else {
-        renderCity(game, selected, allowed, tradeOffer);
-        cityView.update(game, selected);
+        const viewer = againstComputer ? 0 : connection?.member.seat ?? activeSeat();
+        const sharedScreen = !connection && !againstComputer;
+        if (sharedScreen && citySecretsSeat !== viewer) citySecretsSeat = null;
+        renderCity(game, selected, allowed, viewer, againstComputer, !sharedScreen || citySecretsSeat === viewer, sharedScreen);
+        cityView.update(game, selected, feedback, snap || snapCity);
+        snapCity = false;
+        if (tradeDialog.open) refreshAssetList?.(game);
+        const draft = game.run?.draft;
+        const seat = coreViewer();
+        cityCoreDialog.update(draft, draft?.offers[seat], sharedScreen ? seatName(seat) : '', connection ? roomCanSend() : !roomTarget,
+            cityCanRollCore(game, seat));
+        refreshCityClock();
     }
     if (connection) play.querySelector('[data-action="undo"]')?.remove();
     const inputWasFocused = focused.id === 'room-code';
+    renderGameModes();
+    refreshChessClock();
+    renderChessPauseControls();
+    computer.update(againstComputer && isDuel() && !chessIsPaused(game) ? game : null, computerLevel);
+    updateBoardComputer();
     drawOnline();
     if (inputWasFocused) onlinePanel.querySelector('#room-code')?.focus({ preventScroll: true });
     if (focusAction && !focused.isConnected) {
@@ -310,6 +653,24 @@ function draw() {
             button.dataset.action === focusAction && button.dataset.value === focusValue && !button.disabled);
         match?.focus({ preventScroll: true });
     }
+}
+
+function refreshCityClock() {
+    clearTimeout(cityClockTimer);
+    const clock = document.querySelector('#city-match-clock');
+    if ((!game.run?.draft && !game.run?.deadline) || game.phase === 'over') return;
+    const remote = connection?.city;
+    const now = remote ? remote.serverTime + performance.now() - remote.observedAt : Date.now();
+    if (!connection && updateCityClock(game, now)) {
+        draw();
+        return;
+    }
+    cityCoreDialog.tick(now);
+    if (clock) {
+        const seconds = Math.max(0, Math.ceil((game.run.deadline - now) / 1000));
+        clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    }
+    cityClockTimer = setTimeout(refreshCityClock, game.run.draft ? 125 : 500);
 }
 
 function connect(member) {
@@ -321,25 +682,70 @@ function connect(member) {
     roomMessage = '';
     roomEnded = false;
     let initialSync = true;
+    let cityRevision = null;
+    let cityMatchRevision = null;
     const room = new RoomConnection(member, moves => {
         if (connection !== room) return;
+        if (isCity()) {
+            const snapshot = room.city;
+            let feedback = null;
+            let snap = false;
+            if (snapshot?.state && cityRevision !== room.revision) {
+                snap = cityRevision === null || cityMatchRevision !== snapshot.matchRevision || room.revision > cityRevision + 1;
+                feedback = !snap && snapshot.hasMove ? snapshot.state.lastFeedback : null;
+                game = snapshot.state;
+                cityRevision = room.revision;
+                cityMatchRevision = snapshot.matchRevision;
+                if (feedback?.position != null) selected = feedback.position;
+                if (snap) {
+                    if (snapshot.matchRevision === room.revision) selected = 0;
+                    hideDiceRoll();
+                    hideCityEvent();
+                }
+            }
+            roomMessage = '';
+            draw(feedback, snap);
+            if (feedback) displayMoveFeedback(feedback);
+            return;
+        }
+        if (isCards()) {
+            roomMessage = '';
+            draw();
+            return;
+        }
         if (moves.length) room.pending = false;
+        const clock = room.chessClock;
+        if (clock?.startedAt != null && game.turnEndsAt == null) startChessTurn(game, clock.startedAt);
         let feedback = null;
         for (const move of moves) {
-            feedback = applyMove(move.type, move.data, move, move.seat) ?? feedback;
+            feedback = applyMove(move.type, move.data, move, move.seat, move.at) ?? feedback;
         }
-        if (feedback && !initialSync) displayMoveFeedback(feedback);
-        initialSync = false;
+        if (clock) {
+            expireChessTurn(game, clock.serverTime);
+            room.chessWakeAt = game.result || chessIsPaused(game) ? null : game.turnEndsAt ?? null;
+        }
+        const replay = isDuel() && (initialSync || moves.length > 1);
+        const liveFeedback = replay ? null : feedback;
+        if (replay) {
+            hideDiceRoll();
+            hideCityEvent();
+        }
         roomMessage = '';
-        draw();
+        draw(liveFeedback, replay);
+        if (liveFeedback && !initialSync) displayMoveFeedback(liveFeedback);
+        initialSync = false;
     }, (status, ended, forget) => {
         if (connection !== room) return;
         roomMessage = status;
         roomEnded = Boolean(ended);
         if (forget) forgetMember(member.code);
+        if (forget && isCards()) {
+            room.stop();
+            connection = null;
+        }
         draw();
-    }, stickers => {
-        if (connection === room && isCity()) stickers.forEach(cityStickers.show);
+    }, received => {
+        if (connection === room) received.forEach(stickers.show);
     });
     connection = room;
     resetGame(member.capacity);
@@ -348,21 +754,20 @@ function connect(member) {
 }
 
 async function openRoom(task) {
-    if (roomBusy) return;
+    if (roomBusy || againstComputer) return;
     roomBusy = true;
-    roomMessage = '';
+    roomMessage = 'Đang vào phòng…';
     drawOnline();
     const currentGeneration = generation;
     try {
         const member = await task();
         saveMember(member);
         if (generation !== currentGeneration) return;
-        const next = member.game + '/' + member.code;
-        if (next === route) connect(member);
-        else location.hash = next;
+        followRoom(member);
     } catch (error) {
         if (generation === currentGeneration) {
-            roomMessage = error.status === 409 ? 'Phòng này đã đủ người.' : error.message;
+            roomMessage = error.status === 409 ? 'Phòng này đã đủ người.' :
+                error.status ? error.message : 'Không kết nối được với phòng. Hãy thử lại.';
         }
     } finally {
         if (generation === currentGeneration) {
@@ -372,14 +777,49 @@ async function openRoom(task) {
     }
 }
 
+function followRoom(member) {
+    if (member.game === 'bi-a') {
+        const url = new URL(onlinePanel.dataset.poolUrl, location.href);
+        url.searchParams.set('room', member.code);
+        location.assign(url);
+        return;
+    }
+    const next = member.game + '/' + member.code;
+    if (next === route) connect(member);
+    else location.hash = next;
+}
+
+function readCardInvite() {
+    const url = new URL(location.href);
+    const key = url.searchParams.get('game');
+    const code = url.searchParams.get('room')?.toUpperCase();
+    if (!Object.hasOwn(cardGames, key) || !roomCodePattern.test(code)) return;
+    url.searchParams.delete('game');
+    url.searchParams.delete('room');
+    url.hash = key + '/' + code;
+    history.replaceState(history.state, '', url);
+}
+
 function showRoute() {
     const next = location.hash.slice(1);
     if (next === route && gameKey !== null) return;
     route = next;
     generation++;
+    clearTimeout(chessClockTimer);
+    clearTimeout(cityClockTimer);
+    cityCoreDialog.update();
+    chessClock.hidden = true;
+    stopComputer();
+    againstComputer = false;
+    computerNotice = '';
     cityView.reset();
+    duelView.reset();
+    cardTableView.reset();
+    cardRevealSeat = null;
+    clearTimeout(stickerReplyTimer);
     stickerReadyAt = 0;
-    cityStickers.reset();
+    stickerReplyIndex = 0;
+    stickers.reset();
     hideCityEvent();
     hideDiceRoll();
     connection?.stop();
@@ -388,34 +828,42 @@ function showRoute() {
     roomEnded = false;
     roomMessage = '';
     roomTarget = '';
-    tradeOffer = null;
     if (tradeDialog.open) tradeDialog.close();
     const [key, rawCode] = next.split('/');
     if (!Object.hasOwn(games, key)) {
         gameKey = null;
         lobby.hidden = false;
         play.hidden = true;
-        document.title = 'Sảnh trò chơi | Hội Bàn Cờ';
-        if (route === 'tro-choi') document.querySelector('#tro-choi').scrollIntoView();
+        if (route === 'tro-choi' || route === 'ban-bai') document.getElementById(route)?.scrollIntoView();
         return;
     }
     gameKey = key;
+    againstComputer = rawCode === 'may';
     const code = rawCode?.toUpperCase() || '';
     roomTarget = roomCodePattern.test(code) ? code : '';
     board.replaceChildren();
+    board.className = '';
+    board.hidden = isCity();
     lobby.hidden = true;
     play.hidden = false;
     title.textContent = games[key].title;
-    document.title = title.textContent + ' | Hội Bàn Cờ';
-    const local = offline.get(key);
-    countInput.value = local?.count || 2;
+    const local = offline.get(localMatchKey());
+    const maximum = cardRules.variants[gameKey]?.max ?? 4;
+    for (const option of countInput.options) option.hidden = option.disabled = Number(option.value) > maximum;
+    countInput.value = local?.count || (isCards() ? 4 : 2);
     const member = roomTarget ? loadMember(roomTarget) : null;
     selected = 0;
     if (member?.game === gameKey) connect(member);
     else {
-        if (local && !roomTarget) game = local.game;
+        if (local && !roomTarget) {
+            game = local.game;
+        }
         else resetGame(gameCount());
         draw();
+        if (isCards() && roomTarget) {
+            const invite = roomTarget;
+            void openRoom(() => joinRoom(invite, key));
+        }
     }
     window.scrollTo(0, 0);
     title.focus({ preventScroll: true });
@@ -431,29 +879,58 @@ play.addEventListener('click', async event => {
     const button = event.target.closest('[data-action]');
     if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
     const { action: type, value } = button.dataset;
-    if (type === 'create') {
+    if (isDuel() && duelView.action(type, value)) return;
+    if (isCards() && type === 'card-reveal') {
+        if (!sharedCardScreen() || game.result) return;
+        cardRevealSeat = activeSeat();
+        draw();
+        board.querySelector('[data-action="card-select"]:enabled')?.focus({ preventScroll: true });
+    } else if (isCards() && (type === 'card-select' || type === 'card-target')) {
+        if (controlsAllowed() && cardTableView.select(type, Number(value))) draw();
+    } else if (isCards() && type === 'card-move') {
+        const move = cardTableView.choice(Number(value));
+        if (move && controlsAllowed()) dispatch(move.action, { cards: move.cards ?? [], target: move.target ?? null });
+    } else if (type === 'create') {
         await openRoom(() => createRoom(gameKey, gameCount()));
     } else if (type === 'copy') {
-        try {
-            await navigator.clipboard.writeText(location.href);
-            roomMessage = 'Đã sao chép liên kết mời.';
-        } catch {
-            roomMessage = 'Hãy sao chép đường dẫn trên thanh địa chỉ để mời bạn.';
+        const room = connection;
+        if (!room) return;
+        const url = new URL(location.href);
+        if (isCards()) {
+            url.hash = '';
+            url.searchParams.set('game', room.member.game);
+            url.searchParams.set('room', room.member.code);
         }
+        const copied = await copyRoomInvite(url);
+        if (connection !== room) return;
+        roomMessage = copied ? 'Đã sao chép liên kết mời.' : 'Liên kết mời ' + url.href;
         drawOnline();
     } else if (type === 'leave') {
         location.hash = gameKey;
-    } else if (type === 'tile') {
-        selectCityTile(Number(value));
+    } else if (type === 'city-assets') {
+        refreshAssetList = setupCityAssetList(game, tradeDialog, Number(value), index => {
+            selectCityTile(index);
+            document.querySelector('.tile-details h3')?.focus();
+        }, againstComputer);
+    } else if (type === 'city-reveal') {
+        if (!controlsAllowed() || !isRoguelite() || connection || againstComputer) return;
+        citySecretsSeat = citySecretsSeat === activeSeat() ? null : activeSeat();
+        draw();
+    } else if (type === 'city-core') {
+        if (controlsAllowed()) dispatch(type, { core: button.dataset.coreAction, value: Number(value) });
     } else if (type === 'trade') {
         if (!controlsAllowed()) return;
+        refreshAssetList = null;
+        const draftGame = game;
+        const sender = game.turn;
         setupTradeForm(game, tradeDialog, data => {
-            if (!controlsAllowed() || !validTrade(game, data)) return false;
+            if (game !== draftGame || game.turn !== sender || game.tradeOffer || !controlsAllowed() || !validTrade(game, data)) return false;
             dispatch('trade-offer', data);
             return true;
-        });
+        }, againstComputer);
     } else {
-        dispatch(type, type === 'manage' ? { value, index: selected } : value === undefined ? {} : { value: Number(value) });
+        dispatch(type, type === 'manage' ? { value, index: selected } :
+            ['item', 'trait'].includes(type) ? { value: Number(value), index: selected } : value === undefined ? {} : { value: Number(value) });
     }
 });
 
@@ -467,10 +944,10 @@ onlinePanel.addEventListener('submit', event => {
     }
     const member = loadMember(code);
     if (member) {
-        location.hash = member.game + '/' + code;
+        followRoom(member);
         return;
     }
-    openRoom(() => joinRoom(code));
+    openRoom(() => joinRoom(code, roomTarget === code ? gameKey : undefined));
 });
 
 board.addEventListener('keydown', event => {
@@ -492,9 +969,11 @@ board.addEventListener('focusin', event => {
 });
 
 countInput.addEventListener('change', () => {
-    const started = gameKey === 'ca-ngua' ? game.die || game.horses.some(row => row.some(step => step !== -1)) : game.event !== null;
+    if (fixedSeats() || (againstComputer && !isCards()) || connection || roomTarget) return;
+    const started = isCards() ? game.sequence > 0 : gameKey === 'ca-ngua' ?
+        game.die || game.horses.some(row => row.some(step => step !== -1)) : game.event !== null;
     if (started && !window.confirm('Đổi số người sẽ bắt đầu ván mới. Tiếp tục?')) {
-        countInput.value = offline.get(gameKey).count;
+        countInput.value = offline.get(localMatchKey()).count;
         return;
     }
     resetGame(gameCount());
@@ -518,4 +997,16 @@ document.addEventListener('keydown', event => {
 });
 
 window.addEventListener('hashchange', showRoute);
+window.addEventListener('pagehide', () => {
+    stopComputer();
+    clearTimeout(chessClockTimer);
+    clearTimeout(stickerReplyTimer);
+    if (isCards()) connection?.stop();
+});
+window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    if (isCards() && connection && !roomEnded) connect(connection.member);
+    else if (againstComputer || isChess()) draw();
+});
+readCardInvite();
 showRoute();

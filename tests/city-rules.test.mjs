@@ -1,0 +1,297 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+    applyCityMove, cityActiveSeat, cityRoomBridge, citySkillTargets, cityTiles, newCity, rollCity,
+    leaveCityJail, settleCity, tradeCity, updateCityClock, cityNetWorth
+} from '../CaroXO/wwwroot/js/city.js';
+import { cityDecks, rogueCards } from '../CaroXO/wwwroot/js/city-cards.js';
+import { cityArsonist, cityCharacters, cityDraftDuration, cityDraftMinutes, cityDuration, cityStat, cityUpgrades, cityWorlds, draftOptions } from '../CaroXO/wwwroot/js/city-roguelite.js';
+import { chooseCityAction } from '../CaroXO/wwwroot/js/board-computer.js';
+
+function putFirst(game, kind, id) {
+    game.decks[kind] = [id, ...game.decks[kind].filter(value => value !== id)];
+}
+
+function startRun(characters = [0, 1], keepDraft = false) {
+    const game = newCity(characters.length, true, 872034);
+    for (const [seat, value] of characters.entries()) {
+        assert.ok(applyCityMove(game, 'character', { value }, {}, seat, 0));
+        assert.ok(applyCityMove(game, 'mission', { value: game.players[seat].run.missionChoices[0] }, {}, seat, 0));
+    }
+    if (!keepDraft) {
+        characters.forEach((_, seat) => {
+            const draft = game.run.draft;
+            assert.ok(applyCityMove(game, 'upgrade', { draft: draft.id, rolls: 0, value: draft.offers[seat].choices[0] }, {}, seat, 0));
+        });
+    }
+    return game;
+}
+
+test('both Classic decks contain 16 independently shuffled cards and resolve each effect', () => {
+    for (const [kind, cards] of Object.entries(cityDecks)) {
+        assert.equal(cards.length, 16);
+        for (const [id, entry] of cards.entries()) {
+            const game = newCity(4, false, id + 45);
+            const landing = cityTiles.findIndex(tile => tile.kind === kind);
+            const player = game.players[0];
+            player.position = (landing - 2 + 40) % 40;
+            putFirst(game, kind, id);
+            assert.equal(rollCity(game, [1, 1]), true);
+            assert.equal(game.drawnCards[0].title, entry.title);
+            assert.equal(game.decks[kind].length, entry.effect === 'pass' ? 15 : 16);
+            assert.equal(new Set(game.decks[kind]).size, game.decks[kind].length);
+        }
+    }
+});
+
+test('a held pass is transferable and returns to its original deck on use', () => {
+    const game = newCity(2);
+    game.players[0].position = 4;
+    putFirst(game, 'chance', 8);
+    rollCity(game, [1, 2]);
+    assert.equal(game.players[0].passes, 1);
+    assert.equal(game.decks.chance.includes(8), false);
+    assert.ok(tradeCity(game, { partner: 1, cash: 0, receiveCash: 0, lot: -1, receiveLot: -1, pass: 0 }));
+    game.turn = 1;
+    game.phase = 'roll';
+    game.players[1].jail = 1;
+    assert.ok(leaveCityJail(game, true));
+    assert.equal(game.players[1].passes, 0);
+    assert.equal(game.decks.chance.at(-1), 8);
+});
+
+test('nearest station doubles rent and utility uses a separate roll without replacing the turn dice', () => {
+    const train = newCity(2);
+    train.players[0].position = 4;
+    train.lots[16].owner = 1;
+    putFirst(train, 'chance', 4);
+    rollCity(train, [1, 2]);
+    assert.equal(train.players[0].position, 16);
+    assert.equal(train.players[0].cash, 1450);
+    assert.equal(train.players[1].cash, 1550);
+
+    const utility = newCity(2);
+    utility.players[0].position = 4;
+    utility.lots[12].owner = 1;
+    putFirst(utility, 'chance', 6);
+    rollCity(utility, [1, 2]);
+    const rent = utility.players[1].cash - 1500;
+    assert.ok(rent >= 20 && rent <= 120 && rent % 10 === 0);
+    assert.deepEqual(utility.dice, [1, 2]);
+});
+
+test('birthday collection resumes after an opponent raises cash and settles', () => {
+    const game = newCity(3);
+    game.players[0].position = 19;
+    game.players[1].cash = 0;
+    putFirst(game, 'post', 8);
+    rollCity(game, [1, 2]);
+    assert.equal(game.turn, 1);
+    assert.equal(game.phase, 'debt');
+    assert.equal(game.debt.creditor, 0);
+    game.players[1].cash = 10;
+    assert.ok(settleCity(game));
+    assert.equal(game.turn, 0);
+    assert.equal(game.phase, 'end');
+    assert.deepEqual(game.players.map(player => player.cash), [1520, 0, 1490]);
+});
+
+test('Roguelite drafts before the first roll with a private, 30-second offer and free Roll', () => {
+    const game = startRun([0, 1], true);
+    assert.equal(game.decks.chance.length, 40);
+    assert.equal(rogueCards.length, 24);
+    assert.equal(cityUpgrades.length, 40);
+    assert.equal(cityWorlds.length, 15);
+    assert.equal(cityCharacters.length, 7);
+    assert.equal(game.phase, 'upgrade');
+    assert.equal(game.run.deadline, null);
+    const draft = game.run.draft;
+    assert.equal(draft.deadline, cityDraftDuration);
+    assert.equal(draft.offers[0].choices.length, 3);
+    const oldChoices = [...draft.offers[0].choices];
+    const view = seat => JSON.parse(cityRoomBridge('view', JSON.stringify([game, { seat }])));
+    assert.deepEqual(view(0).run.draft.offers[0].choices, oldChoices);
+    assert.deepEqual(view(1).run.draft.offers[0], { waiting: true });
+    assert.equal(view(1).players[0].run.mission, undefined);
+    assert.equal(view(0).decks, undefined);
+    assert.equal(view(0).seed, undefined);
+    assert.equal(applyCityMove(game, 'roll', {}, { dice: [1, 1] }, 0, 100), null);
+    assert.ok(applyCityMove(game, 'refresh', { draft: draft.id, rolls: 0 }, {}, 0, 100));
+    assert.ok(draft.offers[0].choices.every(id => !oldChoices.includes(id)));
+    assert.equal(draft.deadline, cityDraftDuration);
+    assert.equal(applyCityMove(game, 'refresh', { draft: draft.id, rolls: 1 }, {}, 0, 100), null);
+    const second = draft.offers[1].choices[0];
+    assert.ok(applyCityMove(game, 'upgrade', { draft: draft.id, rolls: 0, value: second }, {}, 1, 100));
+    assert.ok(game.players[1].run.upgrades.includes(second));
+    const fallback = draft.offers[0].choices[0];
+    assert.equal(updateCityClock(game, cityDraftDuration - 1), false);
+    assert.ok(updateCityClock(game, cityDraftDuration));
+    assert.ok(game.players[0].run.upgrades.includes(fallback));
+    assert.equal(game.phase, 'roll');
+    assert.equal(game.run.deadline, cityDraftDuration + cityDuration);
+});
+
+test('all six core windows run on schedule, and the match resumes interrupted decisions', () => {
+    assert.deepEqual(cityDraftMinutes, [0, 4, 10, 17, 25, 34]);
+    const game = startRun();
+    game.phase = 'debt';
+    game.debt = { amount: 85, creditor: 1, resume: 'end' };
+    for (const [index, minute] of cityDraftMinutes.entries()) {
+        if (!index) continue;
+        assert.ok(updateCityClock(game, minute * 60_000));
+        assert.equal(game.run.draft.round, index);
+        assert.equal(game.phase, 'upgrade');
+        assert.ok(updateCityClock(game, minute * 60_000 + cityDraftDuration));
+        assert.equal(game.phase, 'debt');
+        assert.equal(game.debt.amount, 85);
+    }
+    assert.ok(game.players.every(player => new Set(player.run.upgrades).size === 6));
+    assert.equal(game.run.nextDraftAt, null);
+});
+
+test('Epic and Legendary cores appear more often in later drafts', () => {
+    const game = newCity(2, true);
+    const seenNew = new Set();
+    const counts = cityDraftMinutes.map((_, round) => {
+        const rarities = [0, 0, 0, 0];
+        for (let sample = 1; sample <= 1000; sample++) {
+            game.seed = Math.imul(sample, 2654435761) >>> 0;
+            const choices = draftOptions(game, 0, round, ['rent']);
+            assert.equal(new Set(choices).size, 3);
+            for (const id of choices) {
+                const core = cityUpgrades[id];
+                rarities[core.rarity]++;
+                if (core.availableFromDraft > 0) {
+                    assert.ok(round >= 2);
+                    if (round === 2) seenNew.add(core.id);
+                }
+            }
+        }
+        return rarities;
+    });
+    assert.deepEqual(counts[0].slice(2), [0, 0]);
+    for (let round = 1; round < counts.length; round++) {
+        assert.ok(counts[round][2] > counts[round - 1][2]);
+        assert.ok(counts[round][3] > counts[round - 1][3]);
+    }
+    assert.equal(seenNew.size, 4);
+    assert.deepEqual(counts.at(-1).slice(0, 2), [0, 0]);
+});
+
+test('the Arsonist can remove one level from an opponent building and spends cooldown only on valid targets', () => {
+    const game = startRun([cityArsonist, 0]);
+    const personal = game.players[0].run;
+    Object.assign(game.lots[1], { owner: 0, level: 1 });
+    Object.assign(game.lots[3], { owner: 1, level: 2 });
+    Object.assign(game.lots[5], { owner: 1 });
+    Object.assign(game.lots[39], { owner: 1, level: 5 });
+    const use = value => applyCityMove(game, 'skill', { value }, {}, 0, 0);
+    for (const index of [0, 1, 5, 6]) {
+        assert.deepEqual(citySkillTargets(game, index), []);
+        assert.equal(use(index), null);
+    }
+    assert.equal(personal.cooldown, 0);
+    assert.equal(game.players[0].cash, 1500);
+    assert.deepEqual(chooseCityAction(game, 'hard'), { type: 'skill', data: { value: 39 } });
+    assert.equal(use(3).focus, 3);
+    assert.equal(game.lots[3].level, 1);
+    assert.equal(game.lots[3].owner, 1);
+    assert.equal(personal.cooldown, 8);
+    assert.equal(use(3), null);
+    assert.equal(game.players[0].cash, 1550);
+    personal.cooldown = 0;
+    assert.ok(use(3));
+    assert.equal(game.lots[3].level, 0);
+    personal.cooldown = 0;
+    assert.equal(use(3), null);
+    assert.ok(use(39));
+    assert.equal(game.lots[39].level, 4);
+});
+
+test('an opponent using their reroll skill pays each active Arsonist once', () => {
+    const game = startRun([2, cityArsonist, cityArsonist, cityArsonist]);
+    game.players[3].out = true;
+    const play = (type, dice, data = {}) => applyCityMove(game, type, data, { dice }, 0, 0);
+    assert.ok(play('roll', [1, 2]));
+    assert.equal(game.phase, 'reroll');
+    assert.deepEqual(game.players.map(player => player.cash), [1500, 1500, 1500, 1500]);
+    assert.ok(play('skill', [1, 2], { value: 0 }));
+    assert.deepEqual(game.players.map(player => player.cash), [1500, 1550, 1550, 1500]);
+});
+
+test('the shop, escalating rent and 45-minute net-worth finish work independently of turns', () => {
+    const game = startRun();
+    game.players[0].position = 17;
+    assert.ok(applyCityMove(game, 'roll', {}, { dice: [1, 2] }, 0, 200));
+    assert.equal(game.phase, 'shop');
+    const item = game.run.shop[0];
+    assert.ok(applyCityMove(game, 'shop-buy', { value: item }, {}, 0, 200));
+    assert.deepEqual(game.players[0].run.items, [item]);
+    assert.equal(game.run.shop.includes(item), false);
+    assert.ok(applyCityMove(game, 'shop-leave', {}, {}, 0, 200));
+    assert.equal(game.turn, 1);
+    assert.ok(updateCityClock(game, 20 * 60000));
+    assert.equal(game.run.stage, 1);
+    assert.ok(updateCityClock(game, 40 * 60000));
+    assert.equal(game.run.stage, 3);
+    assert.ok(cityNetWorth(game, 1) > cityNetWorth(game, 0));
+    assert.ok(updateCityClock(game, cityDuration));
+    assert.equal(game.phase, 'over');
+    assert.equal(game.winner, 1);
+});
+
+test('world events are announced one full round ahead and expire after activation', () => {
+    const game = startRun();
+    for (let round = 1; round <= 4; round++) {
+        for (let seat = 0; seat < 2; seat++) {
+            game.players[seat].position = 8;
+            assert.ok(applyCityMove(game, 'roll', {}, { dice: [1, 2] }, seat, round * 1000));
+            if (game.phase === 'buy') assert.ok(applyCityMove(game, 'buy', {}, {}, seat, round * 1000));
+        }
+        if (round === 2) {
+            assert.equal(game.run.round, 3);
+            assert.equal(game.run.world, null);
+            assert.notEqual(game.run.warning, null);
+        }
+        if (round === 3) {
+            assert.equal(game.run.round, 4);
+            assert.notEqual(game.run.world, null);
+            assert.equal(game.run.warning, null);
+        }
+    }
+    assert.equal(game.run.world, null);
+});
+
+test('chained card movement records both cards and resolves the second deck', () => {
+    const game = startRun();
+    game.players[0].position = 29;
+    putFirst(game, 'chance', 22);
+    putFirst(game, 'post', 1);
+    const expectedCash = game.players[0].cash + 200 + cityStat(game, 0, 'chance');
+    const feedback = applyCityMove(game, 'roll', {}, { dice: [1, 2] }, 0, 100);
+    assert.deepEqual(feedback.event.cards.map(card => card.kind), ['chance', 'post']);
+    assert.equal(game.players[0].position, 38);
+    assert.equal(game.players[0].cash, expectedCash);
+    assert.deepEqual(game.travel.map(leg => leg.to), [32, 38]);
+});
+
+test('computer actions progress through complete Classic and Roguelite games', () => {
+    for (const mode of [false, true]) {
+        for (let seed = 1; seed <= 10; seed++) {
+            const game = newCity(4, mode, seed);
+            for (let action = 0; game.phase !== 'over' && action < 3000; action++) {
+                const now = action * 2500;
+                updateCityClock(game, now);
+                if (game.phase === 'over') break;
+                const seat = cityActiveSeat(game);
+                const choice = chooseCityAction(game, 'hard', game.tradeOffer);
+                assert.ok(choice, 'No action at ' + game.phase);
+                const dice = [1 + (action * 7 + Math.floor(action / 11) + seed) % 6, 1 + (action * 17 + Math.floor(action / 7)) % 6];
+                const feedback = applyCityMove(game, choice.type, choice.data, { dice }, seat, now);
+                assert.ok(feedback, 'Rejected computer action ' + JSON.stringify(choice) + ' at ' + game.phase);
+                assert.ok(game.players.every(player => Number.isFinite(player.cash)));
+            }
+            if (mode) assert.equal(game.phase, 'over');
+        }
+    }
+});

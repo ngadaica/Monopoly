@@ -1,0 +1,86 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Jint;
+
+namespace CaroXO.Models;
+
+internal sealed class CityTable
+{
+    private static readonly string[] ModuleNames = { "city.js", "city-cards.js", "city-roguelite.js", "city-core-rules.js" };
+    private static readonly Lazy<string[]> Modules = new(() => ModuleNames.Select(name =>
+    {
+        using var source = typeof(CityTable).Assembly.GetManifestResourceStream(name)!;
+        using var reader = new StreamReader(source);
+        return reader.ReadToEnd().Replace("from './", "from '", StringComparison.Ordinal);
+    }).ToArray());
+
+    private readonly Engine _engine = new(options => options.TimeoutInterval(TimeSpan.FromSeconds(1)));
+    private readonly int _capacity;
+    private readonly bool _roguelite;
+    private readonly JsonElement?[] _views;
+    private JsonElement _state;
+
+    public CityTable(int capacity, bool roguelite)
+    {
+        _capacity = capacity;
+        _roguelite = roguelite;
+        _views = new JsonElement?[capacity];
+        for (var index = 0; index < ModuleNames.Length; index++)
+            _engine.Modules.Add(ModuleNames[index], Modules.Value[index]);
+        _engine.SetValue("cityBridge", _engine.Modules.Import("city.js").Get("cityRoomBridge"));
+        Restart();
+    }
+
+    public long? NextClockChange()
+    {
+        if (!_roguelite || _state.GetProperty("phase").GetString() == "over") return null;
+        var run = _state.GetProperty("run");
+        var draft = run.GetProperty("draft");
+        if (draft.ValueKind == JsonValueKind.Object) return draft.GetProperty("deadline").GetInt64();
+        var deadline = run.GetProperty("deadline");
+        if (deadline.ValueKind == JsonValueKind.Null) return null;
+        var minutes = run.GetProperty("stage").GetInt32() switch { 0 => 25, 1 => 15, 2 => 5, _ => 0 };
+        var nextStage = deadline.GetInt64() - minutes * 60_000L;
+        var nextDraft = run.GetProperty("nextDraftAt");
+        return nextDraft.ValueKind == JsonValueKind.Number ? Math.Min(nextStage, nextDraft.GetInt64()) : nextStage;
+    }
+
+    public void Restart() => Update(Read("new", null, new
+    {
+        count = _capacity, roguelite = _roguelite, seed = RandomNumberGenerator.GetInt32(1, int.MaxValue)
+    })!.Value);
+
+    public bool Play(string type, JsonElement data, int seat, long now)
+    {
+        var dice = type is "roll" or "skill"
+            ? new[] { RandomNumberGenerator.GetInt32(1, 7), RandomNumberGenerator.GetInt32(1, 7) }
+            : Array.Empty<int>();
+        var next = Read("play", _state, new { type, data, seat, now, roll = new { dice } });
+        if (next is null) return false;
+        Update(next.Value);
+        return true;
+    }
+
+    public bool Tick(long now)
+    {
+        if (NextClockChange() is not long wake || now < wake) return false;
+        var next = Read("clock", _state, new { now });
+        if (next is null) return false;
+        Update(next.Value);
+        return true;
+    }
+
+    public JsonElement? View(int seat) => _views[seat] ??= Read("view", _state, new { seat });
+
+    private void Update(JsonElement state)
+    {
+        _state = state;
+        Array.Clear(_views);
+    }
+
+    private JsonElement? Read(string operation, JsonElement? state, object payload)
+    {
+        var raw = _engine.Invoke("cityBridge", operation, JsonSerializer.Serialize(new object?[] { state, payload })).AsString();
+        return raw.Length == 0 ? null : JsonSerializer.Deserialize<JsonElement>(raw);
+    }
+}

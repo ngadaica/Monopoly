@@ -1,12 +1,20 @@
+@{
+    const string siteTitle = "quản lý log PR1";
+}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f6ef" />
-    <title>@ViewData["Title"] | Hội Bàn Cờ</title>
+    <title>@siteTitle</title>
+    <meta property="og:title" content="@siteTitle" />
+    <meta property="og:site_name" content="@siteTitle" />
+    <meta name="twitter:title" content="@siteTitle" />
     <link rel="icon" type="image/svg+xml" href="~/board-club.svg" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/card-tables.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
     <header class="masthead">
@@ -17,6 +25,7 @@
             </a>
             <nav class="top-nav" aria-label="Điều hướng chính">
                 <a asp-controller="Home" asp-action="Index" asp-fragment="tro-choi">Trò chơi</a>
+                <a asp-controller="Home" asp-action="Index" asp-fragment="ban-bai">Bàn bài</a>
                 <button type="button" data-open-guide>Luật chơi</button>
             </nav>
             <a class="button header-action" asp-controller="Home" asp-action="Index" asp-fragment="tro-choi">Vào bàn <span aria-hidden="true">↗</span></a>
@@ -28,7 +37,7 @@
             <img src="~/board-club.svg" width="28" height="28" alt="" />
             <span>Hội Bàn Cờ</span>
         </a>
-        <span>Ba trò chơi · Một bàn tụ họp</span>
+        <span>Cờ và bài · Chơi cùng nhau</span>
     </footer>
     <dialog id="guide" class="guide" aria-labelledby="guide-title">
         <div class="dialog-head">

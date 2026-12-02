@@ -6,4 +6,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Jint" Version="4.18.2" />
+    <EmbeddedResource Include="wwwroot/js/card-rules.js" LogicalName="CaroXO.CardRules" />
+    <EmbeddedResource Include="wwwroot/js/pool-game.js" LogicalName="CaroXO.PoolRules" />
+    <EmbeddedResource Include="wwwroot/js/city.js" LogicalName="city.js" />
+    <EmbeddedResource Include="wwwroot/js/city-cards.js" LogicalName="city-cards.js" />
+    <EmbeddedResource Include="wwwroot/js/city-roguelite.js" LogicalName="city-roguelite.js" />
+    <EmbeddedResource Include="wwwroot/js/city-core-rules.js" LogicalName="city-core-rules.js" />
+  </ItemGroup>
+
 </Project>

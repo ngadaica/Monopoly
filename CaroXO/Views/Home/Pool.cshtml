@@ -1,0 +1,104 @@
+@{
+    ViewData["Title"] = "Bi-a";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pool.css" asp-append-version="true" />
+}
+
+<main class="shell pool-page">
+    <a class="back-link" asp-controller="Home" asp-action="Index" asp-fragment="tro-choi">← Sảnh trò chơi</a>
+    <div class="pool-heading">
+        <h1>Bi-a</h1>
+        <div class="pool-actions">
+            <button class="button button-light" type="button" data-open-guide>Luật chơi</button>
+            <button class="button" type="button" id="pool-restart">Ván mới</button>
+        </div>
+    </div>
+
+    <div class="pool-settings" aria-label="Thiết lập ván bi-a" role="group">
+        <label for="pool-variant">Kiểu bàn
+            <select id="pool-variant">
+                <option value="eight">8 bóng</option>
+                <option value="nine">9 bóng</option>
+            </select>
+        </label>
+        <label for="pool-mode">Chế độ
+            <select id="pool-mode">
+                <option value="local">Hai người tại chỗ</option>
+                <option value="computer">Đấu với máy</option>
+                <option value="practice">Luyện tập</option>
+                <option value="online">Chơi trực tuyến</option>
+            </select>
+        </label>
+        <label for="pool-difficulty" id="pool-difficulty-label" hidden>Độ khó
+            <select id="pool-difficulty">
+                <option value="easy">Dễ</option>
+                <option value="medium" selected>Trung bình</option>
+                <option value="hard">Khó</option>
+            </select>
+        </label>
+    </div>
+
+    <section id="online-panel" class="online-panel pool-online" aria-label="Phòng bi-a trực tuyến" data-endpoint="@Url.Content("~/rooms")" hidden>
+        <div>
+            <div class="online-heading" id="pool-online-heading">Phòng bi-a trực tuyến</div>
+            <div class="online-message" id="pool-online-status" role="status">Tạo phòng hoặc nhập mã để chơi với bạn bè.</div>
+        </div>
+        <div class="online-tools" id="pool-online-lobby">
+            <button class="button" type="button" id="pool-create-room">Tạo phòng</button>
+            <form id="join-room">
+                <label class="sr-only" for="room-code">Mã phòng</label>
+                <input id="room-code" name="code" type="text" maxlength="6" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="Mã phòng" required />
+                <button class="button button-light" type="submit" id="pool-join-room">Vào phòng</button>
+            </form>
+        </div>
+        <div class="online-tools" id="pool-online-actions" hidden>
+            <button class="button button-light" type="button" id="pool-copy-link">Sao chép lời mời</button>
+            <button class="button button-light" type="button" id="pool-close-room">Rời phòng</button>
+        </div>
+    </section>
+
+    <section class="pool-room" aria-label="Bàn bi-a">
+        <div class="pool-scoreboard" aria-label="Người chơi và bi còn lại">
+            <div class="pool-player" data-pool-seat="0">
+                <span class="pool-seat-icon" aria-hidden="true">1</span>
+                <div><strong>Người chơi 1</strong><span class="pool-group"></span></div>
+                <div class="pool-balls"></div>
+            </div>
+            <div class="pool-player" data-pool-seat="1">
+                <span class="pool-seat-icon" aria-hidden="true">2</span>
+                <div><strong>Người chơi 2</strong><span class="pool-group"></span></div>
+                <div class="pool-balls"></div>
+            </div>
+        </div>
+        <div class="pool-stage">
+            <canvas id="pool-table" width="1100" height="650" tabindex="0" aria-label="Bàn bi-a nhìn từ trên xuống" aria-describedby="pool-help"></canvas>
+        </div>
+        <div class="pool-console">
+            <div class="pool-message">
+                <h2 id="pool-turn"></h2>
+                <p id="pool-status" role="status" aria-atomic="true"></p>
+            </div>
+            <div class="pool-controls">
+                <label for="pool-pocket" id="pool-pocket-label" hidden>Chọn lỗ bi số 8</label>
+                <select id="pool-pocket" hidden>
+                    <option value="">Chọn lỗ</option>
+                    <option value="0">Trên trái</option><option value="1">Trên giữa</option><option value="2">Trên phải</option>
+                    <option value="3">Dưới trái</option><option value="4">Dưới giữa</option><option value="5">Dưới phải</option>
+                </select>
+                <div class="pool-power">
+                    <label for="pool-power">Lực đánh</label>
+                    <output id="pool-power-value" for="pool-power">100%</output>
+                    <input id="pool-power" type="range" min="5" max="100" value="100" />
+                </div>
+                <button class="pool-shoot" id="pool-shoot" type="button">Đánh bi</button>
+            </div>
+        </div>
+    </section>
+    <p class="pool-help" id="pool-help">Vòng vàng đánh dấu bi hợp lệ. Số có dấu × báo bi đang ngắm sẽ phạm lỗi nếu chạm trước. Nhấp hoặc chạm bàn để chốt hướng ngắm, chỉnh lực rồi bấm <strong>Đánh bi</strong>. Dùng ← → để ngắm và Space để đánh bằng bàn phím. Khi đặt bi trắng, dùng các phím mũi tên và Enter.</p>
+</main>
+
+@section Scripts {
+    <script type="module" src="@Url.Content("~" + CaroXO.GameModuleAssets.RequestPath + "/js/pool.js")"></script>
+}

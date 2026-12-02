@@ -1,0 +1,203 @@
+export const cityUpgrades = [
+    ["cong-trinh-tra-gop","Công trình trả góp",1,"build","Hoãn trả công trình đầu tiên mỗi vòng. Sau hai lượt, trả giá đã chốt +25. Chỉ giữ một khoản trả góp."],
+    ["san-dat-lien-ke","Săn đất liền kề",0,"purchase","Nhận lại 50 ở hai lần đầu mua trực tiếp đất liền kề với tài sản của mình."],
+    ["quyen-dau-gia-kin","Quyền đấu giá kín",1,"purchase","Mỗi phiên đấu giá có giá sàn bằng giá niêm yết. Nếu giá chốt thấp hơn, bạn mua tài sản theo giá niêm yết nếu đủ tiền."],
+    ["duong-tau-rieng","Đường tàu riêng",1,"transit","Mỗi vòng, khi đến ga của mình có thể đi tới ga khác của mình. Chuyến này không nhận tiền Khởi hành."],
+    ["dau-tu-dien-nuoc","Đầu tư điện nước",0,"service","Nhận thêm 60 từ ngân hàng ở lần đầu mỗi trạm của mình thu được tiền thuê."],
+    ["hai-mat-xuc-xac","Hai mặt xúc xắc",1,"double","Mỗi vòng, đổi một lượt tung thêm lấy quyền tăng hoặc giảm một ô di chuyển khi tung đôi ngoài tù."],
+    ["la-bai-up","Lá bài úp",0,"chance","Mỗi vòng, xem lá Cơ hội vừa rút và chọn dùng hoặc bỏ để rút lá kế tiếp bắt buộc dùng."],
+    ["ket-tiet-kiem","Két tiết kiệm",0,"start","Khi qua Khởi hành, gửi 100 để nhận lại 150 sau ba lượt của bạn. Chỉ giữ một khoản."],
+    ["luat-su-khu-pho","Luật sư khu phố",0,"guard","Hai lần đầu trả tiền để ra tù, được hoàn 50 cuối lượt."],
+    ["cho-do-cu","Chợ đồ cũ",0,"shop","Mỗi vòng, ở Công viên được bán một món với nửa giá niêm yết hoặc đổi sang món ngẫu nhiên cùng giá hay rẻ hơn."],
+    ["canh-bac-cuoi-vong","Canh bạc cuối vòng",1,"purchase","Một lần, bỏ 200 khi qua Khởi hành để nhận 400 nếu mua được tài sản trước lần qua Khởi hành kế tiếp."],
+    ["dat-cuoc-vao-khu-pho","Đặt cược vào khu phố",1,"rent","Trước khi tung, dự đoán chủ của lô còn trống, kể cả bạn. Đúng nhận 200. Giữ một dự đoán mỗi lúc. Nhóm đã bán hết đóng dự đoán."],
+    ["khu-pho-tu-quan","Khu phố tự quản",2,"rent","Chọn một nhóm màu đủ bộ. Thu thuê trong ba lượt đối thủ khác nhau để nhận quyền xây miễn phí một nhà theo luật xây đều."],
+    ["doi-cong-trinh","Dời công trình",1,"build","Một lần, chuyển một nhà giữa hai lô cùng nhóm màu và vẫn giữ luật xây đều."],
+    ["ha-tang-da-nganh","Hạ tầng đa ngành",1,"transit service","Khi sở hữu cả ga và trạm, cộng 50 tiền thuê mỗi lần đối thủ dừng tại ga hoặc trạm của bạn đang thu thuê."],
+    ["luoi-dien-qua-tai","Lưới điện quá tải",2,"service","Một lần, đánh dấu trạm của mình. Lần thuê kế tiếp tăng 50%, tối đa +100. Sau đó trạm ngừng thu đến hết vòng lượt sau."],
+    ["ve-di-qua-pho","Vé đi qua phố",1,"guard","Một lần trả từ 100 tiền thuê, nhận vé đi ba ô thay cho lần tung trong một lượt sau."],
+    ["ban-do-giao-thong","Bản đồ giao thông",1,"double","Một lần, đánh dấu ô cách 2–12 bước. Dừng đúng ô ở lần tung kế tiếp nhận 160."],
+    ["dung-dung-luc","Dừng đúng lúc",1,"double","Một lần, đổi lượt tung thêm lấy 100 hoặc một vật phẩm giá thấp nếu túi còn chỗ."],
+    ["phong-vien-khu-pho","Phóng viên khu phố",1,"turn","Khi có báo trước sự kiện, đoán cả bàn xây hay thế chấp trước trong vòng đó. Đoán đúng nhận 100, tối đa hai lần."],
+    ["bao-lanh-khoan-thue","Bảo lãnh khoản thuê",1,"guard","Một lần, vay tối đa 150 phần thuê còn thiếu. Sau hai lượt của bạn, trả số đã vay +20."],
+    ["von-quay-vong","Vốn quay vòng",1,"start","Một lần, chuộc tài sản chỉ trả gốc. Giữ tài sản qua hai lượt của bạn mà không thế chấp lại nhận 50."],
+    ["doi-chu-giu-dong-tien","Đổi chủ, giữ dòng tiền",2,"purchase","Một lần khi bán đất, nhận nửa hai khoản thuê thực thu kế tiếp, tổng cộng tối đa 120. Người mua thấy điều khoản."],
+    ["phi-moi-gioi","Phí môi giới",1,"purchase","Khi giao dịch có chuyển tài sản, hai bên nhận 40 mỗi người. Tối đa hai lần, mỗi đối tác một lần."],
+    ["dieu-tra-khu-pho","Điều tra khu phố",1,"chance","Khi chọn nhiệm vụ bí mật mới, đổi bộ nhiệm vụ một lần. Hoàn thành nhiệm vụ đã đổi nhận thêm 60."],
+    ["tu-do-du-phong","Tủ đồ dự phòng",1,"shop","Có thêm một ô dự phòng cho vật phẩm mua ở Công viên. Món này chuyển vào túi chính khi có chỗ."],
+    ["hop-dong-theo-su-kien","Hợp đồng theo sự kiện",2,"turn","Một lần, nhận hợp đồng trước khi sự kiện bắt đầu. Hoàn thành hành động được giao trong sự kiện để nhận 100."],
+    ["giay-thong-hanh-do-thi","Giấy thông hành đô thị",2,"chance","Sau khi dừng ở cả Cơ hội và Khí vận, được đổi điểm dừng bằng xúc xắc một ô về trước hoặc sau, một lần."],
+    ["loi-thoat-hiem","Lối thoát hiểm",3,"guard","Một lần khi sắp trả thuê, đi thẳng vào tù để ngân hàng bù tối đa 200. Bạn chịu phần còn lại."],
+    ["mo-kho-khan-cap","Mở kho khẩn cấp",2,"shop","Một lần, bỏ một vật phẩm chưa dùng để giảm nợ theo giá niêm yết, tối đa 150. Ngân hàng bù cho chủ nợ."],
+    ["chot-so-xanh","Chốt sổ xanh",2,"rent","Chọn một tài sản chưa thế chấp. Lần đầu có đối thủ thanh toán thuê ở đó trước hết ván, nhận thêm 150."],
+    ["phien-thanh-ly-cuoi","Phiên thanh lý cuối",2,"build","Một lần, bán một nhà đúng luật bán đều và thu 75% giá xây gốc thay vì 50%."],
+    ["duong-vong-cuoi-pho","Đường vòng cuối phố",3,"double","Một lần, sau khi tung được giảm 1–2 bước, còn ít nhất một bước. Tung đôi thì mất lượt tung thêm."],
+    ["giu-chan-khach","Giữ chân khách",2,"rent","Một lần đánh dấu lô của mình. Lần thuê đầu trong vòng này giảm 30% cho khách, tối đa 120, do ngân hàng bù."],
+    ["tat-toan-som","Tất toán sớm",2,"start","Trả sớm một khoản vay hoặc trả góp để giảm tối đa 60, trong giới hạn phí và lãi của khoản đó."],
+    ["van-bai-cuoi","Ván bài cuối",3,"chance","Một lần, đoán lần tung kế tiếp sẽ dừng ở ga, điện nước hoặc Khí vận. Đúng nhận 180."],
+    ["doi-lo-mien-phi","Đổi lô miễn phí",2,"purchase","Một lần, đổi lô đất của mình chưa xây, chưa thế chấp lấy lô trống có giá gốc bằng hoặc thấp hơn.","land"],
+    ["giay-phep-dac-cach","Giấy phép đặc cách",2,"build","Một lần, xây miễn phí một nhà trên đất trống của mình dù chưa đủ bộ màu. Muốn xây thêm phải đủ bộ và xây đều.","build"],
+    ["la-chan-tien-thue","Lá chắn tiền thuê",2,"guard","Một lần khi sắp trả thuê, ngân hàng trả giúp tối đa 150. Chủ đất vẫn nhận đủ.","jail"],
+    ["san-lo-con-thieu","Săn lô còn thiếu",2,"purchase","Một lần, mua ngay theo giá niêm yết lô còn thiếu để đủ bộ màu nếu lô đó còn trống.","chance"]
+].map(([id, name, rarity, stat, detail, icon], index) => ({ id, name, rarity, stat: stat.split(' '), detail, icon,
+    pool: index < 12 ? 0 : index < 28 || index >= 36 ? 1 : 2, availableFromDraft: index >= 36 ? 2 : 0 }));
+
+export const cityRarities = ['Thường', 'Hiếm', 'Sử thi', 'Huyền thoại'];
+
+export const cityArsonist = 6;
+export const cityCharacters = [
+    { name: 'Nhà tài phiệt', passive: 'Giảm 10% giá mua đất.', stat: 'purchase', amount: 10, skill: 'Giảm 50% giá mua trực tiếp kế tiếp', cooldown: 6 },
+    { name: 'Kiến trúc sư', passive: 'Giảm 15% giá xây.', stat: 'build', amount: 15, skill: 'Xây miễn phí tại ô đất đang chọn', cooldown: 8 },
+    { name: 'Kẻ đánh cược', passive: 'Nhận 30 khi tung đôi.', stat: 'double', amount: 30, skill: 'Tung lại và dùng kết quả mới', cooldown: 4 },
+    { name: 'Chủ ngân hàng', passive: 'Nhận thêm 50 khi qua Khởi hành.', stat: 'start', amount: 50, skill: 'Vay 300, trả 330 sau 5 lượt', cooldown: 8 },
+    { name: 'Siêu trộm', passive: 'Giảm 10% tiền thuê phải trả.', stat: 'guard', amount: 10, skill: 'Lấy tối đa 100 từ đối thủ đã chọn', cooldown: 7 },
+    { name: 'Pháp sư', passive: 'Nhận 25 mỗi lần rút Cơ hội.', stat: 'chance', amount: 25, skill: 'Dịch chuyển đến ô đã chọn trong 6 ô phía trước', cooldown: 6 },
+    { name: 'Kẻ Phóng Hỏa', passive: 'Thu gom phế liệu · Nhận 50 tiền từ ngân hàng mỗi khi có người dùng thành công kỹ năng đặc biệt, kể cả bạn.', stat: 'scrap', amount: 50, skill: 'Hạ 1 cấp công trình trên đất đối thủ đang chọn', cooldown: 8 }
+];
+
+export const cityWorlds = [
+    { name: 'Lễ hội xây dựng', detail: 'Giảm 30% giá xây.', build: 30 },
+    { name: 'Sốt đất', detail: 'Giá mua trực tiếp tăng 15%.', purchase: -15 },
+    { name: 'Kích cầu bất động sản', detail: 'Giảm 15% giá mua trực tiếp.', purchase: 15 },
+    { name: 'Cao điểm du lịch', detail: 'Tiền thuê nhà ga tăng 30%.', transit: 30 },
+    { name: 'Bảo trì đường sắt', detail: 'Tiền thuê nhà ga giảm 30%.', transit: -30 },
+    { name: 'Nắng nóng', detail: 'Tiền thuê điện nước tăng 25%.', service: 25 },
+    { name: 'Trợ giá điện nước', detail: 'Tiền thuê điện nước giảm 25%.', service: -25 },
+    { name: 'Tháng thuê nhà', detail: 'Tiền thuê đất tăng 20%.', rent: 20 },
+    { name: 'Bình ổn tiền thuê', detail: 'Mọi người giảm 15% tiền thuê phải trả.', guard: 15 },
+    { name: 'Tuần lễ thương mại', detail: 'Nhận thêm 35 khi qua Khởi hành.', start: 35 },
+    { name: 'Lạm phát', detail: 'Nhận ít hơn 40 khi qua Khởi hành và giá xây tăng 15%.', start: -40, build: -15 },
+    { name: 'Lễ hội xúc xắc', detail: 'Tung đôi nhận thêm 45.', double: 45 },
+    { name: 'Phiên chợ may mắn', detail: 'Rút Cơ hội nhận thêm 30.', chance: 30 },
+    { name: 'Phát thưởng khu phố', detail: 'Mỗi người nhận 35 đầu lượt.', turn: 35 },
+    { name: 'Cuối tuần ở Công viên', detail: 'Vật phẩm trong cửa hàng giảm giá 25%.', shop: 25 }
+];
+
+export const cityItems = [
+    { id: 'insurance', name: 'Bảo hiểm tiền thuê', price: 100, detail: 'Giảm 50% khoản thuê tiếp theo.' },
+    { id: 'key', name: 'Thẻ tháo khóa', price: 45, detail: 'Ra tù khi bắt đầu lượt.' },
+    { id: 'walk', name: 'Vé đi bộ', price: 95, detail: 'Thay lần tung bằng việc đi tới ba ô và xử lý ô đến.' },
+    { id: 'permit', name: 'Phiếu xây dựng', price: 130, detail: 'Xây miễn phí tại ô được chọn nếu đủ điều kiện.' },
+    { id: 'coupon', name: 'Phiếu mua đất', price: 80, detail: 'Giảm 35% giá mua trực tiếp kế tiếp.' },
+    { id: 'refresh', name: 'Vé Roll lõi', price: 55, detail: 'Thêm một lần Roll trong một đợt chọn. Mỗi ván dùng được tối đa một vé.' },
+    { id: 'dividend', name: 'Phiếu cổ tức', price: 90, detail: 'Nhận 130 vào đầu lượt hiện tại.' },
+    { id: 'bailout', name: 'Quỹ khẩn cấp', price: 110, detail: 'Nhận 220 khi đang xử lý một khoản nợ.' },
+    { id: 'policy', name: 'Bảo hiểm phá sản', price: 125, detail: 'Bật trước khi tung. Bảo hiểm chi tối đa 200 cho khoản thiếu kế tiếp.' }
+];
+
+export const cityTraits = [
+    { name: 'Mặt phố vàng', detail: 'Tăng 25% tiền thuê.', rent: 25 },
+    { name: 'Quy hoạch tốt', detail: 'Giảm 25% chi phí xây.', build: 25 },
+    { name: 'Hồ sơ tín dụng', detail: 'Thế chấp được thêm 20% giá gốc.', equity: 20 }
+];
+
+export const cityMissions = [
+    { name: 'Sở hữu 3 nhà ga', check: 'stations', goal: 3, cash: 300 },
+    { name: 'Sở hữu 2 nhóm màu hoàn chỉnh', check: 'groups', goal: 2, cash: 400 },
+    { name: 'Sở hữu 10 căn nhà', check: 'houses', goal: 10, cash: 400 },
+    { name: 'Tích lũy 3.000 tiền mặt', check: 'cash', goal: 3000, rarity: 2 },
+    { name: 'Tung đôi 5 lần', check: 'pairs', goal: 5, cash: 250 },
+    { name: 'Vào tù 3 lần', check: 'arrests', goal: 3, rarity: 1 },
+    { name: 'Thu tổng cộng 2.000 tiền thuê', check: 'rents', goal: 2000, rarity: 2 },
+    { name: 'Hoàn thành 3 giao dịch', check: 'trades', goal: 3, cash: 200 },
+    { name: 'Sở hữu cả điện và nước', check: 'utilities', goal: 2, cash: 250 },
+    { name: 'Hoàn thành 5 vòng bàn cờ', check: 'laps', goal: 5, rarity: 1 }
+];
+
+export const cityDuration = 45 * 60 * 1000;
+export const cityDraftDuration = 30_000;
+export const cityDraftMinutes = [0, 4, 10, 17, 25, 34];
+// Relative weights by draft, ordered from Common to Legendary.
+const cityDraftRarityWeights = [
+    [50, 50, 0, 0],
+    [49, 44, 6, 1],
+    [0, 74, 20, 6],
+    [0, 43, 45, 12],
+    [0, 26, 52, 22],
+    [0, 0, 60, 40]
+];
+
+export function cityRandom(game, limit) {
+    let seed = game.seed | 0;
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    game.seed = seed >>> 0;
+    return game.seed % limit;
+}
+
+export function cityShuffle(game, choices) {
+    for (let end = choices.length - 1; end > 0; end--) {
+        const index = cityRandom(game, end + 1);
+        [choices[end], choices[index]] = [choices[index], choices[end]];
+    }
+    return choices;
+}
+
+export function newCityRun(game) {
+    game.run = { round: 1, acted: [], world: null, warning: null, shop: [], deadline: null, stage: 0,
+        nextDraft: 0, nextDraftAt: null, draft: null };
+    for (const player of game.players) {
+        player.run = { character: null, upgrades: [], items: [], cooldown: 0, turns: 0, pairs: 0, arrests: 0,
+            rents: 0, trades: 0, laps: 0, mission: null, missionChoices: [], completed: [], refreshes: 0, bonusRollUsed: false,
+            discounts: [], insurance: false, policy: false, loan: null, rescued: false, bountyRound: 0,
+            cores: {} };
+    }
+    game.phase = 'character';
+    restockCityShop(game);
+}
+
+export function restockCityShop(game) {
+    game.run.shop = cityShuffle(game, cityItems.map((_, id) => id)).slice(0, 4);
+}
+
+export function cityStat(game, seat, stat) {
+    if (!game.run) return 0;
+    const run = game.players[seat].run;
+    const character = cityCharacters[run.character];
+    const passive = character?.stat === stat ? character.amount : 0;
+    return passive + (cityWorlds[game.run.world]?.[stat] ?? 0);
+}
+
+export function missionOptions(game, player, exclude = []) {
+    const available = cityMissions.map((_, id) => id).filter(id => !player.run.completed.includes(id));
+    const fresh = cityShuffle(game, available.filter(id => !exclude.includes(id)));
+    player.run.missionChoices = [...fresh, ...cityShuffle(game, available.filter(id => exclude.includes(id)))].slice(0, 3);
+}
+
+export function draftOptions(game, seat, round, preferred, exclude = [], eligible = () => true) {
+    const run = game.players[seat].run;
+    const lastRound = cityDraftMinutes.length - 1;
+    const group = round < 2 ? 0 : round === lastRound ? 2 : 1;
+    const weights = cityDraftRarityWeights[round];
+    const candidates = cityUpgrades.map((entry, id) => ({ entry, id }))
+        .filter(({ entry, id }) => weights[entry.rarity] > 0 && entry.availableFromDraft <= round &&
+            (entry.pool === group || entry.rarity === 3 ||
+                entry.rarity === 2 && (round === 1 && entry.pool === 1 || round === lastRound && entry.availableFromDraft === 2)) &&
+            !run.upgrades.includes(id) && eligible(entry.id));
+    const choices = [];
+    const pickFor = group === 1 ? [
+        entry => entry.stat.some(stat => preferred.includes(stat)),
+        entry => entry.stat.every(stat => !preferred.includes(stat)),
+        entry => entry.stat.some(stat => ['guard', 'turn', 'start', 'double', 'chance'].includes(stat))
+    ] : [];
+    for (let slot = 0; slot < 3 && choices.length < candidates.length; slot++) {
+        const remaining = candidates.filter(({ id }) => !choices.includes(id));
+        const unseen = remaining.filter(({ id }) => !exclude.includes(id));
+        const pool = unseen.length ? unseen : remaining;
+        const byRarity = weights.map((_, rarity) => pool.filter(({ entry }) => entry.rarity === rarity));
+        const availableWeights = weights.map((weight, rarity) => byRarity[rarity].length ? weight : 0);
+        let draw = cityRandom(game, availableWeights.reduce((total, weight) => total + weight, 0));
+        let rarity = 0;
+        while (draw >= availableWeights[rarity]) {
+            draw -= availableWeights[rarity];
+            rarity++;
+        }
+        const options = byRarity[rarity];
+        const matching = pickFor[slot] ? options.filter(({ entry }) => pickFor[slot](entry)) : options;
+        const shortlist = matching.length ? matching : options;
+        choices.push(shortlist[cityRandom(game, shortlist.length)].id);
+    }
+    if (group === 1) cityShuffle(game, choices);
+    return choices;
+}

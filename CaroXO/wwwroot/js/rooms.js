@@ -1,6 +1,7 @@
 export class RoomError extends Error {
     constructor(status) {
         super({
+            400: 'Nước đi này không hợp lệ.',
             401: 'Không xác thực được tài khoản Windows hiện tại. Hãy mở trò chơi bằng trình duyệt công ty hoặc liên hệ IT kiểm tra quyền truy cập.',
             403: 'Thông tin chỗ ngồi đã hết hiệu lực.',
             404: 'Không tìm thấy phòng hoặc phòng đã hết hạn.',
@@ -17,7 +18,10 @@ export class RoomError extends Error {
 const endpoint = document.querySelector('#online-panel').dataset.endpoint;
 
 async function request(path, { method = 'GET', body, id, signal } = {}) {
-    const headers = { 'X-CaroXO-City-Rules': '3', 'X-CaroXO-Horse-Rules': '3' };
+    const headers = {
+        'X-CaroXO-City-Rules': '9', 'X-CaroXO-Horse-Rules': '3', 'X-CaroXO-Duel-Rules': '1', 'X-CaroXO-Chess-Clock': '2',
+        'X-CaroXO-Card-Rules': '1', 'X-CaroXO-Pool-Rules': '2'
+    };
     if (id) headers['X-CaroXO-Seat'] = id;
     if (body) headers['Content-Type'] = 'application/json';
     const response = await fetch(endpoint + path, {
@@ -27,20 +31,48 @@ async function request(path, { method = 'GET', body, id, signal } = {}) {
     return response.status === 204 ? null : response.json();
 }
 
-export const createRoom = (game, count) => request('', { method: 'POST', body: { game, count } });
-export const joinRoom = code => request('/' + code + '/join', { method: 'POST' });
+export const createRoom = (game, count, poolVariant) => request('', { method: 'POST', body: { game, count, poolVariant } });
+export const joinRoom = (code, game) => request('/' + code + '/join' + (game ? '?game=' + encodeURIComponent(game) : ''), { method: 'POST' });
 const key = code => 'hoi-ban-co.room.' + code;
+const roomMembers = new Map();
 
 export function saveMember(member) {
+    roomMembers.set(member.code, member);
     try { sessionStorage.setItem(key(member.code), JSON.stringify(member)); } catch { /* Private browsing can disable storage. */ }
 }
 
 export function loadMember(code) {
+    if (roomMembers.has(code)) return roomMembers.get(code);
     try { return JSON.parse(sessionStorage.getItem(key(code))); } catch { return null; }
 }
 
 export function forgetMember(code) {
+    roomMembers.delete(code);
     try { sessionStorage.removeItem(key(code)); } catch { /* Storage may be disabled. */ }
+}
+
+export async function copyRoomInvite(url) {
+    if (navigator.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(url.href);
+            return true;
+        } catch { /* Try the selection-based clipboard on this browser. */ }
+    }
+    const previous = document.activeElement;
+    const field = document.createElement('textarea');
+    field.value = url.href;
+    field.readOnly = true;
+    field.style.cssText = 'position:fixed;left:0;top:0;opacity:0;';
+    document.body.append(field);
+    try {
+        field.select();
+        return document.execCommand('copy');
+    } catch {
+        return false;
+    } finally {
+        field.remove();
+        if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+    }
 }
 
 export class RoomConnection {
@@ -55,6 +87,10 @@ export class RoomConnection {
         this.players = 0;
         this.pending = false;
         this.connected = false;
+        this.chessWakeAt = null;
+        this.chessClock = null;
+        this.cardView = null;
+        this.city = null;
     }
 
     async listen() {
@@ -63,13 +99,21 @@ export class RoomConnection {
         while (!signal.aborted) {
             try {
                 const stickersQuery = this.stickerRevision === null ? '' : '&stickerRevision=' + this.stickerRevision;
-                const update = await request('/' + code + '/moves?revision=' + this.revision + '&players=' + this.players + stickersQuery, { id, signal });
+                const chessQuery = this.chessWakeAt === null ? '' : '&chessWakeAt=' + this.chessWakeAt;
+                const update = await request('/' + code + '/moves?revision=' + this.revision + '&players=' + this.players +
+                    stickersQuery + chessQuery, { id, signal });
                 if (signal.aborted) return;
                 const changed = !this.connected || this.players !== update.players || this.revision !== update.revision;
+                if (this.revision !== update.revision) this.pending = false;
                 this.players = update.players;
                 this.revision = update.revision;
                 this.connected = true;
-                if (changed) this.onUpdate(update.moves);
+                this.cardView = update.cardView ?? null;
+                if (update.city) {
+                    this.city = { ...this.city, ...update.city, observedAt: performance.now() };
+                }
+                if (update.chessClock) this.chessClock = { ...update.chessClock, observedAt: performance.now() };
+                if (changed || update.chessClock) this.onUpdate(update.moves, update.poolState);
                 this.stickerRevision = update.stickerRevision ?? null;
                 if (update.stickers?.length) this.onStickers?.(update.stickers);
             } catch (error) {
@@ -86,6 +130,11 @@ export class RoomConnection {
         }
     }
 
+    chessNow() {
+        if (!this.chessClock) return null;
+        return this.chessClock.serverTime + (performance.now() - this.chessClock.observedAt);
+    }
+
     async send(type, data) {
         if (this.pending || !this.connected || this.players < this.member.capacity) return;
         const { code, id } = this.member;
@@ -96,9 +145,9 @@ export class RoomConnection {
             await request('/' + code + '/moves', {
                 method: 'POST', body: { type, data, revision }, id, signal: this.controller.signal
             });
-            // Keep controls locked until listen receives this revision.
-            if (revision !== this.revision) this.pending = false;
+            // The poll clears pending when this move's revision arrives.
         } catch (error) {
+            if (revision !== this.revision) return;
             this.pending = false;
             if (!this.controller.signal.aborted) this.onStatus(error.status ? error.message : 'Không gửi được nước đi. Hãy thử lại.');
         }

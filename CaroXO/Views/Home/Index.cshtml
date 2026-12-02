@@ -1,5 +1,12 @@
 @{
     ViewData["Title"] = "Sảnh trò chơi";
+    var cardTables = new[]
+    {
+        (Key: "tien-len-nam", Name: "Tiến Lên Miền Nam", Seats: "2–4", Copy: "Nối sảnh, giữ đôi thông và chọn đúng lúc chặt heo.", Left: 34, Right: 7),
+        (Key: "tien-len-bac", Name: "Tiến Lên Miền Bắc", Seats: "2–4", Copy: "So cùng chất, giữ đúng màu và tìm đường về nhất.", Left: 31, Right: 39),
+        (Key: "tan", Name: "Bài Tấn", Seats: "2–6", Copy: "Lật lá chủ, tấn từng nhịp và tìm nước đỡ.", Left: 48, Right: 3),
+        (Key: "phom", Name: "Phỏm", Seats: "2–4", Copy: "Ăn bài, ghép phỏm và gỡ điểm bài lẻ trước khi hạ.", Left: 22, Right: 26)
+    };
 }
 
 <main class="shell">
@@ -8,7 +15,7 @@
             <div class="hero-copy">
                 <p class="eyebrow"><span class="status-dot"></span> SẢNH TRÒ CHƠI</p>
                 <h1 id="hero-title">Chơi một ván<br /> <em>cùng nhau.</em></h1>
-                <p class="hero-description">Xếp quân, tung xúc xắc và rủ bạn bè vào bàn. Ba trò chơi quen thuộc, sẵn sàng ngay trên trình duyệt.</p>
+                <p class="hero-description">Xếp quân, tung xúc xắc hoặc mở một ván bài. Rủ bạn bè vào bàn ngay trên trình duyệt.</p>
                 <div class="hero-actions">
                     <a class="button" href="#tro-choi">Chọn trò chơi <span aria-hidden="true">↓</span></a>
                     <button class="button button-light" type="button" data-open-guide>Luật chơi</button>
@@ -70,6 +77,72 @@
                     </div>
                     <a class="card-link" href="#ty-phu">Chơi ngay <span aria-hidden="true">↗</span><span class="sr-only"> Cờ tỷ phú</span></a>
                 </article>
+                <article class="game-card chess-card">
+                    <div class="card-art duel-card-art" aria-hidden="true">
+                        <img src="~/assets/chess-table.webp" asp-append-version="true" alt="" loading="lazy" />
+                    </div>
+                    <div class="card-copy">
+                        <p class="card-meta">CHIẾN THUẬT <span>·</span> 2 NGƯỜI</p>
+                        <h3>Cờ vua</h3>
+                        <p>Điều quân, phòng thủ và tìm nước chiếu hết.</p>
+                    </div>
+                    <div class="duel-card-links">
+                        <a class="card-link" href="#co-vua">Chơi ngay <span aria-hidden="true">↗</span><span class="sr-only"> Cờ vua</span></a>
+                        <a class="card-link duel-solo-link" href="#co-vua/may">Đấu máy<span class="sr-only"> Cờ vua</span></a>
+                    </div>
+                </article>
+                <article class="game-card xiangqi-card">
+                    <div class="card-art duel-card-art" aria-hidden="true">
+                        <img src="~/assets/xiangqi-table.webp" asp-append-version="true" alt="" loading="lazy" />
+                    </div>
+                    <div class="card-copy">
+                        <p class="card-meta">CHIẾN THUẬT <span>·</span> 2 NGƯỜI</p>
+                        <h3>Cờ tướng</h3>
+                        <p>Vượt sông, giữ cung và phối hợp xe, pháo, mã.</p>
+                    </div>
+                    <div class="duel-card-links">
+                        <a class="card-link" href="#co-tuong">Chơi ngay <span aria-hidden="true">↗</span><span class="sr-only"> Cờ tướng</span></a>
+                        <a class="card-link duel-solo-link" href="#co-tuong/may">Đấu máy<span class="sr-only"> Cờ tướng</span></a>
+                    </div>
+                </article>
+                <article class="game-card pool-card">
+                    <div class="card-art pool-card-art" aria-hidden="true">
+                        <div class="mini-pool"><i></i><i></i><i></i><i></i><i></i><i></i><b>8</b><span></span></div>
+                    </div>
+                    <div class="card-copy">
+                        <p class="card-meta">THỂ THAO <span>·</span> 1–2 NGƯỜI</p>
+                        <h3>Bi-a</h3>
+                        <p>Chơi 8 bóng hoặc 9 bóng, luyện tập hoặc thách đấu bạn bè trực tuyến.</p>
+                    </div>
+                    <div class="duel-card-links">
+                        <a class="card-link" asp-controller="Home" asp-action="Pool">Chơi ngay <span aria-hidden="true">↗</span><span class="sr-only"> Bi-a</span></a>
+                        <a class="card-link duel-solo-link" asp-controller="Home" asp-action="Pool" asp-route-mode="computer">Đấu máy<span class="sr-only"> Bi-a</span></a>
+                    </div>
+                </article>
+            </div>
+        </section>
+        <section id="ban-bai" class="catalog card-catalog" aria-labelledby="card-catalog-title">
+            <div class="section-head"><h2 id="card-catalog-title">Bàn bài</h2><p>Bài Tây 52 lá</p></div>
+            <div class="game-cards">
+                @foreach (var table in cardTables)
+                {
+                    <article class="game-card deck-catalog-card deck-@table.Key">
+                        <div class="card-art deck-cover" aria-hidden="true">
+                            <img class="deck-cover-back" src="~/assets/playing-cards/back.svg" alt="" loading="lazy" />
+                            <img class="deck-cover-left" src="@Url.Content("~/assets/playing-cards/" + table.Left + ".svg")" alt="" loading="lazy" />
+                            <img class="deck-cover-right" src="@Url.Content("~/assets/playing-cards/" + table.Right + ".svg")" alt="" loading="lazy" />
+                        </div>
+                        <div class="card-copy">
+                            <p class="card-meta">@table.Seats NGƯỜI</p>
+                            <h3>@table.Name</h3>
+                            <p>@table.Copy</p>
+                        </div>
+                        <div class="duel-card-links">
+                            <a class="card-link" href="@("#" + table.Key)">Chơi ngay <span aria-hidden="true">↗</span><span class="sr-only"> @table.Name</span></a>
+                            <a class="card-link duel-solo-link" href="@("#" + table.Key + "/may")">Đấu máy<span class="sr-only"> @table.Name</span></a>
+                        </div>
+                    </article>
+                }
             </div>
         </section>
     </div>
@@ -80,34 +153,116 @@
             <h1 id="game-title" tabindex="-1"></h1>
             <div class="play-tools">
                 <label id="player-setting" class="player-setting">Số người
-                    <select id="player-count"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+                    <select id="player-count"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" hidden>5</option><option value="6" hidden>6</option></select>
                 </label>
                 <button type="button" class="button button-light" data-open-guide>Luật chơi</button>
                 <button type="button" class="button" id="restart">Ván mới</button>
             </div>
         </div>
-        <div id="online-panel" class="online-panel" data-endpoint="@Url.Content("~/rooms")"></div>
+        <nav id="city-mode-picker" class="duel-modes duel-mode-switch city-mode-picker" aria-label="Luật cờ tỷ phú" hidden>
+            <a href="#ty-phu" data-mode="ty-phu">Classic</a>
+            <a href="#ty-phu-roguelite" data-mode="ty-phu-roguelite">Roguelite</a>
+        </nav>
+        <div id="duel-modes" class="duel-modes" hidden>
+            <nav aria-label="Chế độ chơi" class="duel-mode-switch">
+                <a id="duel-human-mode">Hai người</a>
+                <a id="duel-computer-mode">Đấu máy</a>
+            </nav>
+            <label id="duel-level-setting" class="duel-level-setting" hidden>Độ khó
+                <select id="duel-ai-level">
+                    <option value="easy">Dễ</option>
+                    <option value="medium" selected>Trung bình</option>
+                    <option value="hard">Khó</option>
+                </select>
+            </label>
+            <p id="duel-ai-notice" class="duel-ai-notice" role="status" hidden></p>
+        </div>
+        <div id="online-panel" class="online-panel" data-endpoint="@Url.Content("~/rooms")" data-pool-url="@Url.Action("Pool", "Home")"></div>
         <div class="play-grid">
             <div class="board-frame" id="board-frame">
                 <div id="city-view-tools" class="city-view-tools" hidden>
-                    <div class="city-view-switch" role="group" aria-label="Kiểu bàn cờ">
-                        <button type="button" data-city-view="3d" aria-pressed="false">3D</button>
-                        <button type="button" data-city-view="2d" aria-pressed="true">2D</button>
+                    <label>Chọn ô <select class="city-tile-picker"></select></label>
+                    <div class="city-view-switch" role="group" aria-label="Kiểu bàn Phố Việt">
+                        <button type="button" data-city-view="3d" aria-pressed="true">3D</button>
+                        <button type="button" data-city-view="2d" aria-pressed="false">2D</button>
                     </div>
-                    <label hidden>Chọn ô <select class="city-tile-picker" aria-label="Chọn ô bàn cờ"></select></label>
+                    <details class="city-display-settings">
+                        <summary>Hiển thị</summary>
+                        <div>
+                            <label>Đồ họa <select data-city-setting="quality">
+                                <option value="low">Thấp</option><option value="medium">Vừa</option><option value="high">Cao</option>
+                            </select></label>
+                            <label><input type="checkbox" data-city-setting="follow"> Camera tự động</label>
+                            <label><input type="checkbox" data-city-setting="night"> Cảnh ban đêm</label>
+                            <label><input type="checkbox" data-city-setting="sound"> Âm thanh</label>
+                        </div>
+                    </details>
                     <p id="city-view-notice" class="city-view-notice" role="status"></p>
+                </div>
+                <section id="city-world-notice" class="city-world-notice" aria-labelledby="city-world-title" hidden>
+                    <h2 id="city-world-title">Sự kiện thế giới</h2>
+                    <div class="city-world-events" aria-live="polite" aria-atomic="true">
+                        <div class="city-world-event" data-city-world="world" hidden>
+                            <span>Đang diễn ra</span>
+                            <strong></strong>
+                            <p></p>
+                        </div>
+                        <div class="city-world-event" data-city-world="warning" hidden>
+                            <span>Vòng sau</span>
+                            <strong></strong>
+                            <p></p>
+                        </div>
+                    </div>
+                </section>
+                <div id="city-flat-view" class="city-flat-view" hidden>
+                    <div class="city-flat-board" role="group" aria-label="Bàn Phố Việt 2D"></div>
                 </div>
                 <div id="city-scene" class="city-scene" hidden>
                     <div class="city-viewport" role="group" aria-label="Phố Việt 3D">
-                        <canvas aria-hidden="true"></canvas>
+                        <canvas tabindex="0" aria-label="Bàn Phố Việt 3D" aria-describedby="city-camera-help"></canvas>
+                        <div class="city-scene-title" aria-hidden="true">Phố Việt</div>
+                        <output class="city-roll-result" aria-hidden="true" hidden></output>
+                        <output class="city-hover-tile" aria-hidden="true" hidden></output>
+                        <div class="city-camera-bar" role="toolbar" aria-label="Điều khiển camera">
+                            <button type="button" class="city-camera-icon" data-camera="left" aria-label="Xoay sang cạnh trái" title="Xoay sang cạnh trái (Q)">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 1 1 1 7.5"/><path d="M4 4v5h5"/></svg>
+                            </button>
+                            <div class="city-camera-views" role="group" aria-label="Góc camera">
+                                <button type="button" data-camera-view="overview" aria-pressed="true" title="Toàn cảnh (1)">Toàn cảnh</button>
+                                <button type="button" data-camera-view="top" aria-pressed="false" title="Nhìn từ trên xuống (2)">Từ trên</button>
+                                <button type="button" data-camera-view="street" aria-pressed="false" title="Góc thấp ngang phố (3)">Góc phố</button>
+                                <button type="button" data-camera-view="player" aria-pressed="false" title="Bám theo quân đang đi (4)">Theo lượt</button>
+                            </div>
+                            <button type="button" class="city-camera-icon" data-camera="right" aria-label="Xoay sang cạnh phải" title="Xoay sang cạnh phải (E)">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9a8 8 0 1 0-1 7.5"/><path d="M20 4v5h-5"/></svg>
+                            </button>
+                            <span class="city-camera-divider" aria-hidden="true"></span>
+                            <button type="button" class="city-camera-icon" data-camera="out" aria-label="Thu nhỏ" title="Thu nhỏ (−)">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+                            </button>
+                            <button type="button" class="city-camera-icon" data-camera="in" aria-label="Phóng to" title="Phóng to (+)">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+                            </button>
+                            <button type="button" class="city-camera-icon" data-camera="fullscreen" aria-pressed="false" aria-label="Toàn màn hình" title="Toàn màn hình (F)">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+                            </button>
+                        </div>
                     </div>
-                    <div class="city-camera-tools" role="group" aria-label="Góc nhìn bàn 3D">
-                        <button type="button" data-camera="left" aria-label="Xoay trái" title="Xoay trái">↶</button>
-                        <button type="button" data-camera="right" aria-label="Xoay phải" title="Xoay phải">↷</button>
-                        <button type="button" data-camera="out" aria-label="Thu nhỏ" title="Thu nhỏ">−</button>
-                        <button type="button" data-camera="in" aria-label="Phóng to" title="Phóng to">+</button>
-                        <button type="button" data-camera="reset">Đặt lại góc</button>
+                    <p id="city-camera-help" class="sr-only">Kéo chuột trái để xoay và nghiêng, kéo chuột phải hoặc giữ Shift để di chuyển, lăn chuột để thu phóng, nhấp đúp để về góc đã chọn. Phím 1 đến 4 chọn góc camera, Q và E xoay sang cạnh bàn kế bên, F bật toàn màn hình. Trên màn hình cảm ứng, chụm hai ngón để thu phóng và di chuyển.</p>
+                </div>
+                <div id="duel-tools" class="duel-tools" hidden>
+                    <div class="city-view-switch" role="group" aria-label="Kiểu bàn cờ">
+                        <button type="button" data-duel-view="3d" aria-pressed="false">3D</button>
+                        <button type="button" data-duel-view="2d" aria-pressed="true">2D</button>
                     </div>
+                    <button type="button" class="button button-light duel-flip" data-duel-flip aria-pressed="false">Lật bàn</button>
+                    <p id="duel-notice" class="city-view-notice" role="status"></p>
+                </div>
+                <div id="duel-scene" class="duel-scene" hidden>
+                    <div class="duel-viewport">
+                        <canvas tabindex="0" aria-label="Góc nhìn bàn 3D" aria-describedby="duel-camera-help"></canvas>
+                    </div>
+                    <p id="duel-camera-help" class="sr-only">Kéo chuột để xoay bàn, lăn chuột để thu phóng. Dùng bàn 2D để chọn quân bằng bàn phím.</p>
                 </div>
                 <div id="board"></div>
             </div>
@@ -117,11 +272,22 @@
                     <h2 id="turn-name"></h2>
                     <p id="turn-message"></p>
                 </div>
+                <div id="chess-turn-clock" class="chess-turn-clock" hidden>
+                    <div class="chess-clock-readout" role="timer" aria-label="Thời gian còn lại của lượt">
+                        <span>Thời gian lượt</span>
+                        <strong id="chess-clock-value">1:05</strong>
+                    </div>
+                    <div id="chess-pause-controls" class="chess-pause-controls" hidden>
+                        <p id="chess-pause-status" role="status" hidden></p>
+                        <button type="button" class="button button-light" id="chess-pause-button" data-action="chess-pause">Tạm dừng</button>
+                        <button type="button" class="button button-light" id="chess-pause-decline" data-action="chess-pause-answer" data-value="0" hidden>Từ chối</button>
+                    </div>
+                </div>
                 <div id="game-info"></div>
                 <div id="game-actions" class="game-actions"></div>
-                <details id="city-stickers" class="city-stickers" hidden>
-                    <summary><span aria-hidden="true">😏</span> Sticker</summary>
-                    <div class="sticker-choices" aria-label="Chọn sticker"></div>
+                <details id="game-stickers" class="game-stickers">
+                    <summary><span aria-hidden="true">😏</span> Sticker cà khịa</summary>
+                    <div class="sticker-choices" role="group" aria-label="Chọn sticker"></div>
                     <p class="sticker-message" role="status"></p>
                 </details>
                 <div id="game-extra"></div>
@@ -135,6 +301,23 @@
             <p id="dice-overlay-total" class="dice-total"></p>
         </div>
     </div>
+    <dialog id="city-core-dialog" class="city-core-dialog" aria-labelledby="city-core-title" aria-describedby="city-core-context">
+        <header class="city-core-header">
+            <h2 id="city-core-title" tabindex="-1">Chọn lõi của bạn</h2>
+            <p id="city-core-context"></p>
+        </header>
+        <div id="city-core-cards" class="city-core-cards" role="group" aria-label="Các lõi có thể chọn"></div>
+        <footer class="city-core-footer">
+            <button id="city-core-roll" class="city-core-roll" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 0 0-14-4L3 9m0 0h5M3 9V4m1 10a8 8 0 0 0 14 4l3-3m0 0h-5m5 0v5"/></svg>
+                <span>Roll lõi</span>
+            </button>
+            <div class="city-core-clock">
+                <div id="city-core-track" class="city-core-track" aria-hidden="true"></div>
+                <span id="city-core-seconds" role="timer" aria-label="Thời gian chọn lõi còn lại"></span>
+            </div>
+        </footer>
+    </dialog>
     <div id="city-event-overlay" class="city-event-overlay" hidden>
         <section class="city-event-card" aria-labelledby="city-event-title">
             <button type="button" class="icon-button city-event-close" aria-label="Đóng thông báo">×</button>
@@ -145,10 +328,10 @@
         </section>
     </div>
     <div id="city-event-announcement" class="sr-only" role="status" aria-atomic="true"></div>
-    <div id="sticker-stack" class="sticker-stack" role="log" aria-label="Sticker trong phòng" aria-relevant="additions"></div>
+    <div id="sticker-stack" class="sticker-stack" role="log" aria-label="Sticker trong ván" aria-relevant="additions"></div>
     <div id="dice-announcement" class="sr-only" role="status" aria-atomic="true"></div>
 </main>
 
 @section Scripts {
-    <script type="module" src="~/js/site.js" asp-append-version="true"></script>
+    <script type="module" src="@Url.Content("~" + CaroXO.GameModuleAssets.RequestPath + "/js/site.js")"></script>
 }

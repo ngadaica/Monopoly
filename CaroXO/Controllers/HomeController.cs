@@ -18,6 +18,12 @@ namespace CaroXO.Controllers
             return View();
         }
 
+        [HttpGet("bi-a")]
+        public IActionResult Pool()
+        {
+            return View();
+        }
+
         public IActionResult Privacy()
         {
             return View();

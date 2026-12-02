@@ -1,225 +1,316 @@
 import * as THREE from '../lib/three/three.module.min.js';
-import { cityTiles, cityLabels, groupColors } from './city.js?v=4';
-import { cityPoint } from './city-layout.js';
-import { createCityModels, playerColors } from './city-3d-models.js?v=1';
+import { RoomEnvironment } from '../lib/three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from '../lib/three/addons/utils/BufferGeometryUtils.js';
+import { cityTiles, cityLabels, groupColors } from './city.js?v=6';
+import { cityMovement, cityPoint, citySideLength } from './city-layout.js?v=4';
+import { createCityModels, playerColors } from './city-3d-models.js?v=3';
+import { createCityEffects } from './city-effects.js?v=1';
 
 const spacing = 1.34;
-const surface = .46;
+const surface = .48;
+const lotDepth = .98;
+const lotHeight = .041;
+const baseAngle = .38;
+const baseElevation = .79;
+const minElevation = .42;
+const maxElevation = 1.535;
+const quarterTurn = Math.PI / 2;
+const cameraViews = {
+    overview: { elevation: baseElevation, zoom: 1 },
+    top: { elevation: 1.5, zoom: 1.06 },
+    street: { elevation: .5, zoom: 1.72 },
+    player: { elevation: .74, zoom: 2.15 }
+};
+const tileSize = 256;
 const tileCount = cityTiles.length;
-const baseAngle = .72;
-const elevation = .96;
-const sideTicks = [0x2c604d, 0x3c715f, 0x4a8169];
+const boardWidth = (citySideLength + 1) * spacing;
+const atlasColumns = 8;
+const atlasRows = Math.ceil(tileCount / atlasColumns);
+const qualityLevels = {
+    low: { ratio: 1, shadows: 0, detail: false, environment: false },
+    medium: { ratio: 1.35, shadows: 1024, detail: true, environment: true },
+    high: { ratio: 1.8, shadows: 2048, detail: true, environment: true }
+};
 const specialColors = {
-    chance: '#edbb5b', post: '#93bcc8', start: '#6eab82', park: '#9dad68',
-    jail: '#d3aa6e', send: '#cf876b', transit: '#bbc5a6', service: '#e8c36c', tax: '#c6a682'
+    chance: '#c49044', post: '#498195', start: '#417859', park: '#728942',
+    jail: '#876750', send: '#a55f52', transit: '#586e67', service: '#aa7944', tax: '#8c635b'
 };
-const headings = { chance: '✦', post: '✉', start: '➜', park: '♣', jail: '▥', send: '▥', transit: '▰', service: 'ϟ', tax: '≋' };
-const coordinate = index => {
+const points = cityTiles.map((_, index) => {
     const [row, col] = cityPoint(index);
-    return new THREE.Vector3((col - 4) * spacing, surface, (row - 4) * spacing);
-};
-const tilePoints = cityTiles.map((_, index) => coordinate(index));
+    const center = citySideLength / 2;
+    return new THREE.Vector3((col - center) * spacing, surface, (row - center) * spacing);
+});
+const sideRotations = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+const rotations = points.map((_, index) => sideRotations[Math.floor(index / citySideLength)]);
+const money = new Intl.NumberFormat('vi-VN');
 
-function printSurface(size, paint) {
+function onTile(index, x = 0, z = 0, y = 0) {
+    const angle = rotations[index];
+    return points[index].clone().add(new THREE.Vector3(x * Math.cos(angle) - z * Math.sin(angle), y,
+        x * Math.sin(angle) + z * Math.cos(angle)));
+}
+
+function tileAtlas() {
     const paper = document.createElement('canvas');
-    paper.width = paper.height = size;
-    paint(paper.getContext('2d'));
+    paper.width = tileSize * atlasColumns;
+    paper.height = tileSize * atlasRows;
+    const ctx = paper.getContext('2d');
     const texture = new THREE.CanvasTexture(paper);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
-    return texture;
-}
 
-function writeTile(tile) {
-    return printSurface(256, ctx => {
-        const fill = tile.price ? '#fff8df' : tile.kind === 'post' ? '#ecf2e8' : '#f9edcb';
+    function paint(index, lot) {
+        const tile = cityTiles[index];
+        const owner = lot?.owner;
+        const mortgaged = lot?.mortgaged;
         const stripe = groupColors[tile.group] || specialColors[tile.kind];
-        ctx.fillStyle = fill;
+        ctx.save();
+        ctx.translate(index % atlasColumns * tileSize, Math.floor(index / atlasColumns) * tileSize);
+        ctx.fillStyle = mortgaged ? '#e6dfd1' : '#f8eed6';
         ctx.fillRect(0, 0, 256, 256);
+        if (!mortgaged && (tile.kind === 'chance' || tile.kind === 'post')) {
+            ctx.fillStyle = stripe + '28';
+            ctx.fillRect(0, 0, 256, 256);
+        }
         ctx.fillStyle = stripe;
-        ctx.fillRect(0, 0, 256, 32);
-        ctx.fillStyle = '#fffbeb55';
-        ctx.fillRect(0, 0, 256, 6);
-        ctx.strokeStyle = '#a5a686';
+        ctx.fillRect(0, 0, 256, 40);
+        ctx.fillStyle = '#ffffff35';
+        ctx.fillRect(0, 0, 256, 5);
+        ctx.strokeStyle = '#bca981';
         ctx.lineWidth = 2;
-        ctx.strokeRect(5, 5, 246, 246);
+        ctx.strokeRect(6, 43, 244, 206);
+        ctx.fillStyle = '#f9eed6';
+        ctx.textAlign = 'right';
+        ctx.font = 'bold 19px "Segoe UI", sans-serif';
+        ctx.fillText(String(index + 1).padStart(2, '0'), 240, 27);
+        ctx.fillStyle = '#21352d';
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#315348';
-        ctx.font = 'bold 42px "Segoe UI Symbol", sans-serif';
-        ctx.fillText(headings[tile.kind] || '▱', 128, 96);
-        ctx.fillStyle = '#172d28';
-        ctx.font = 'bold 31px "Segoe UI", sans-serif';
-        const lines = ctx.measureText(tile.name).width <= 203 ? [tile.name] : [
-            tile.name.split(' ').slice(0, -1).join(' '), tile.name.split(' ').at(-1)
-        ];
-        lines.forEach((line, index) => ctx.fillText(line, 128, 142 + index * 34, 216));
-        ctx.fillStyle = '#53644e';
-        ctx.font = 'bold 24px "Segoe UI", sans-serif';
-        ctx.fillText(tile.price ? tile.price.toLocaleString('vi-VN') : cityLabels[tile.kind], 128, 211, 216);
+        ctx.font = 'bold 34px "Segoe UI", sans-serif';
+        const words = tile.name.split(' ');
+        if (ctx.measureText(tile.name).width > 229 && words.length > 1) {
+            const split = Math.ceil(words.length / 2);
+            ctx.fillText(words.slice(0, split).join(' '), 128, 120, 232);
+            ctx.fillText(words.slice(split).join(' '), 128, 156, 232);
+        } else {
+            ctx.fillText(tile.name, 128, 141, 228);
+        }
+        ctx.font = 'bold 25px "Segoe UI", sans-serif';
+        ctx.fillStyle = '#405747';
+        ctx.fillText(tile.price ? money.format(tile.price) : cityLabels[tile.kind], 128, 190, 232);
+        if (owner != null) {
+            ctx.fillStyle = '#' + playerColors[owner].toString(16).padStart(6, '0');
+            ctx.fillRect(9, 204, 238, 42);
+            ctx.fillStyle = '#fff9e7';
+            ctx.font = 'bold 21px "Segoe UI", sans-serif';
+            const status = mortgaged ? ' · THẾ CHẤP' : lot.level === 5 ? ' · KHÁCH SẠN' : lot.level ? ' · ' + lot.level + ' NHÀ' : '';
+            ctx.fillText('NGƯỜI ' + (owner + 1) + status, 128, 232, 228);
+        }
+        ctx.restore();
+        texture.needsUpdate = true;
+    }
+
+    const faces = points.map((point, index) => {
+        paint(index);
+        const geometry = new THREE.PlaneGeometry(spacing - .026, spacing - .026);
+        const uv = geometry.attributes.uv;
+        const col = index % atlasColumns;
+        const row = atlasRows - 1 - Math.floor(index / atlasColumns);
+        for (let i = 0; i < uv.count; i++) {
+            uv.setXY(i, (col * tileSize + 1 + (tileSize - 2) * uv.getX(i)) / paper.width,
+                (row * tileSize + 1 + (tileSize - 2) * uv.getY(i)) / paper.height);
+        }
+        geometry.rotateX(-Math.PI / 2).rotateY(-rotations[index]).translate(point.x, point.y + .006, point.z);
+        return geometry;
     });
-}
-
-function drawParkTexture() {
-    return printSurface(1024, ctx => {
-        ctx.fillStyle = '#78975a';
-        ctx.fillRect(0, 0, 1024, 1024);
-        ctx.fillStyle = '#91ab69';
-        ctx.fillRect(28, 28, 968, 968);
-        ctx.strokeStyle = '#d9ca91';
-        ctx.lineWidth = 7;
-        ctx.strokeRect(29, 29, 966, 966);
-        ctx.beginPath();
-        ctx.lineWidth = 74;
-        ctx.moveTo(-8, 814);
-        ctx.bezierCurveTo(315, 878, 415, 271, 705, 286);
-        ctx.bezierCurveTo(895, 296, 933, 182, 1030, 167);
-        ctx.stroke();
-        ctx.fillStyle = '#85b9b4';
-        ctx.beginPath();
-        ctx.ellipse(278, 275, 132, 82, -.34, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#d9e2b0';
-        ctx.lineWidth = 15;
-        ctx.stroke();
-        ctx.fillStyle = '#f4d798';
-        ctx.fillRect(216, 429, 600, 174);
-        ctx.fillStyle = '#2d6856';
-        ctx.fillRect(228, 439, 576, 154);
-        ctx.strokeStyle = '#f6dfa5';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(242, 451, 548, 131);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#fff4cd';
-        ctx.font = 'bold 100px Georgia, serif';
-        ctx.fillText('Phố Việt', 516, 519);
+    const material = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+    const board = new THREE.Mesh(mergeGeometries(faces), material);
+    // These planes only participate in raycasting, so props never intercept clicks.
+    const targets = faces.map((face, index) => {
+        const target = new THREE.Mesh(face, material);
+        target.userData.tile = index;
+        return target;
     });
+    return { board, targets, paint, dispose() {
+        board.geometry.dispose();
+        faces.forEach(geometry => geometry.dispose());
+        material.dispose();
+        texture.dispose();
+    } };
 }
 
-function inward(point) {
-    return new THREE.Vector3(
-        Math.abs(point.x) > 5 ? -Math.sign(point.x) : 0,
-        0, Math.abs(point.z) > 5 ? -Math.sign(point.z) : 0
-    ).normalize();
+function createFloor(scene) {
+    const paper = document.createElement('canvas');
+    paper.width = paper.height = 256;
+    const ctx = paper.getContext('2d');
+    const texture = new THREE.CanvasTexture(paper);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const geometry = new THREE.PlaneGeometry(240, 240);
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, (uv.getX(i) - .5) * 5 + .5, (uv.getY(i) - .5) * 5 + .5);
+    }
+    const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 1 });
+    const floor = new THREE.Mesh(geometry, material);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -.48;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    return {
+        light(night) {
+            const gradient = ctx.createRadialGradient(114, 115, 21, 128, 128, 111);
+            gradient.addColorStop(0, night ? '#253e4b' : '#86ad6a');
+            gradient.addColorStop(.48, night ? '#162e3a' : '#5a8a5c');
+            gradient.addColorStop(1, night ? '#0d1e2b' : '#2f5444');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 256, 256);
+            texture.needsUpdate = true;
+        },
+        dispose() { geometry.dispose(); material.dispose(); texture.dispose(); }
+    };
 }
 
-function movementFrom(travel, seat, position, target) {
-    const legs = travel?.filter(leg => leg.seat === seat);
-    if (!legs?.length || legs[0].from !== position || legs.at(-1).to !== target) return [{ index: target, hop: .34 }];
-    return legs.flatMap(({ from, to, distance }) => {
-        if (distance === null) return [{ index: to, hop: .85 }];
-        return Array.from({ length: Math.abs(distance) }, (_, i) => ({
-            index: (from + (i + 1) * Math.sign(distance) + tileCount) % tileCount, hop: .17
-        }));
-    });
-}
-
-export function mountCityScene(viewport, { onTile, onFailure, onMovement }) {
-    if (!viewport.querySelector('canvas')) throw new Error('Thiếu vùng hiển thị 3D.');
+export function mountCityScene(viewport, { onTile: select, onFailure, onMovement, settings }) {
     const canvas = viewport.querySelector('canvas');
+    const tileHint = viewport.querySelector('.city-hover-tile');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xb5bfad);
-    const camera = new THREE.OrthographicCamera(-13, 13, 11, -11, .1, 95);
-    scene.add(new THREE.HemisphereLight(0xfff2d4, 0x819c9a, 2.15));
-    const sun = new THREE.DirectionalLight(0xffe5b6, 2.1);
-    sun.position.set(-11, 22, -7);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: .3, far: 48 });
-    sun.shadow.normalBias = .027;
-    sun.shadow.bias = -.0002;
-    scene.add(sun);
+    scene.fog = new THREE.Fog(0x254137, 42, 60);
+    const camera = new THREE.OrthographicCamera(-13, 13, 11, -11, .1, 62);
+    const sky = new THREE.HemisphereLight();
+    const sun = new THREE.DirectionalLight();
+    const fill = new THREE.DirectionalLight(0x95c8ed, .83);
+    sun.position.set(-5, 13, 6);
+    fill.position.set(8, 6, -7);
+    sun.shadow.radius = 3;
+    sun.shadow.normalBias = .018;
+    sun.shadow.bias = -.00014;
+    const shadowEdge = boardWidth * .76;
+    Object.assign(sun.shadow.camera, { left: -shadowEdge, right: shadowEdge, top: shadowEdge, bottom: -shadowEdge, near: .4, far: 30 });
+    scene.add(sky, sun, fill);
 
-    const world = createCityModels();
-    world.town(scene);
-    const platform = new THREE.Group();
-    scene.add(platform);
-    sideTicks.forEach((color, layer) => world.box(platform, color, 12.9 - layer * .15, .19, 12.9 - layer * .15, 0, -.09 + layer * .18, 0));
-    world.box(platform, 0xe7d7ac, 12.48, .13, 12.48, 0, .335, 0);
-    for (let step = 0; step < 4; step++) {
-        const rise = .18 + step * .11;
-        world.box(platform, 0xc1bd9d, 1.54, rise, .4, -2.62, -.8 + rise / 2, 6.9 - step * .23);
-    }
-
-    const textures = [];
-    const materials = [];
-    const tileFaces = [];
-    const flat = new THREE.PlaneGeometry(1, 1);
-    function placeGraphic(texture, width, height, position, rotation = 0) {
-        textures.push(texture);
-        const material = new THREE.MeshStandardMaterial({ map: texture, roughness: .95 });
-        materials.push(material);
-        const tile = new THREE.Mesh(flat, material);
-        tile.rotation.set(-Math.PI / 2, 0, rotation);
-        tile.position.copy(position);
-        tile.scale.set(width, height, 1);
-        tile.receiveShadow = true;
-        scene.add(tile);
-        return tile;
-    }
-
-    placeGraphic(drawParkTexture(), spacing * 6.98, spacing * 6.98, new THREE.Vector3(0, surface - .004, 0));
-    for (const [x,z,scale,color] of [[-3.4,-3.54,.53,0xa5b86c],[-3.09,-3.7,.67,0xb9a557],[2.94,-2.94,.6,0x64a478],
-        [3.1,-3.55,.57,0x8fab63],[-2.7,2.91,.54,0xd5a45a],[2.82,3.17,.61,0x9daf67]]) {
-        world.tree(scene,x,surface,z,scale,color);
-    }
-    world.house(scene, -2.54, -.82, .8, 0x357f65, surface);
-    world.house(scene, 2.86, 1.6, .73, 0xbb5a43, surface);
-
-    cityTiles.forEach((tile, index) => {
-        const angle = index < 8 ? 0 : index < 16 ? -Math.PI / 2 : index < 24 ? Math.PI : Math.PI / 2;
-        const point = tilePoints[index];
-        world.box(platform, 0xd4cbb0, spacing - .02, .066, spacing - .02, point.x, surface - .033, point.z);
-        const surfaceMesh = placeGraphic(writeTile(tile), spacing - .038, spacing - .038, point.clone().add(new THREE.Vector3(0, .003, 0)), angle);
-        surfaceMesh.userData.tile = index;
-        tileFaces.push(surfaceMesh);
-    });
-    const outlineBox = new THREE.BoxGeometry(spacing - .045, .046, spacing - .045);
-    const highlightGeometry = new THREE.EdgesGeometry(outlineBox);
-    outlineBox.dispose();
-    const highlightMaterial = new THREE.LineBasicMaterial({ color: 0xffdc62 });
-    const highlight = new THREE.LineSegments(highlightGeometry, highlightMaterial);
-    scene.add(highlight);
-
-    const structures = cityTiles.map(() => ({ key: 'vacant', object: null }));
-    const pawns = playerColors.map((_, seat) => {
-        const object = world.pawn(seat);
-        scene.add(object);
-        return { object, position: null, animation: null };
-    });
-    const offsets = [[-.20, -.16], [.20, -.16], [-.20, .16], [.20, .16]];
-    function destination(index, seat) {
-        const [x, z] = offsets[seat];
-        const point = tilePoints[index];
-        return point.clone().addScaledVector(inward(point), .19).add(new THREE.Vector3(x, .025, z));
-    }
-
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    let gameIdentity = null;
-    let previousTravel = null;
-    let angle = baseAngle;
-    let zoom = 1;
     let frame = 0;
     let disposed = false;
-    let pointer = null;
-    let wasMoving = false;
-    const ray = new THREE.Raycaster();
-
+    let shadowsDirty = true;
+    let environment;
     function queueFrame() {
         if (!disposed && !frame) frame = requestAnimationFrame(render);
+    }
+    function refreshShadows() {
+        shadowsDirty = true;
+        queueFrame();
+    }
+    const world = createCityModels(refreshShadows);
+    const platform = new THREE.Group();
+    scene.add(platform);
+    world.slab(platform, 0x1e3831, boardWidth + .78, .50, boardWidth + .78, -.23, .19);
+    world.slab(platform, 0x987146, boardWidth + .59, .092, boardWidth + .59, .021, .044, .63);
+    world.slab(platform, 0x305045, boardWidth + .50, .32, boardWidth + .50, .201, .145);
+    world.slab(platform, 0xab8a56, boardWidth + .33, .086, boardWidth + .33, .368, .042, .58);
+    world.slab(platform, 0xc2a981, boardWidth + .21, .12, boardWidth + .21, .416, .057);
+    const floor = createFloor(scene);
+
+    const town = world.town(scene, surface, (citySideLength - 1) * spacing / 9.38);
+    const effects = createCityEffects(scene, town.plazaHeight);
+    const atlas = tileAtlas();
+    scene.add(atlas.board);
+    const landmarks = new THREE.Group();
+    scene.add(landmarks);
+    cityTiles.forEach((tile, index) => {
+        const kind = tile.kind === 'service' ? (tile.name === 'Trạm Điện' ? 'power' : 'water') : tile.kind;
+        if (kind === 'land') return;
+        // Corners keep their scenery in the inner diagonal; other tiles use the lot behind them.
+        const corner = index % citySideLength === 0;
+        const point = corner ? onTile(index, -.93, -.93, lotHeight) : onTile(index, 0, -lotDepth, lotHeight);
+        world.landmark(landmarks, kind, point.x, point.y, point.z, -rotations[index]);
+    });
+
+    const outlineBox = new THREE.BoxGeometry(spacing - .03, .027, spacing - .03);
+    const highlightGeometry = new THREE.EdgesGeometry(outlineBox);
+    outlineBox.dispose();
+    const highlightMaterial = new THREE.LineBasicMaterial({ color: 0xf2b541, toneMapped: false });
+    const highlight = new THREE.LineSegments(highlightGeometry, highlightMaterial);
+    scene.add(highlight);
+    const structures = points.map(() => ({ key: '', object: null, entrance: null }));
+    const pawns = playerColors.map((_, seat) => {
+        const object = world.pawn(seat);
+        object.visible = false;
+        scene.add(object);
+        return { object, position: null, animations: [] };
+    });
+    const offsets = [[-.45, -.33], [-.15, -.33], [.15, -.33], [.45, -.33]];
+    function destination(index, seat) {
+        return onTile(index, ...offsets[seat], .016);
+    }
+    const turnRingGeometry = new THREE.RingGeometry(.152, .192, 48).rotateX(-Math.PI / 2);
+    const turnRingMaterial = new THREE.MeshBasicMaterial({ color: playerColors[0], transparent: true, opacity: .92, depthWrite: false, toneMapped: false });
+    const turnRing = new THREE.Mesh(turnRingGeometry, turnRingMaterial);
+    turnRing.visible = false;
+    scene.add(turnRing);
+    let activeSeat = null;
+
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const focus = new THREE.Vector3();
+    const desiredFocus = new THREE.Vector3();
+    const overview = new THREE.Vector3(0, .05, 0);
+    const ray = new THREE.Raycaster();
+    let initialized = false;
+    let moveFocus = null;
+    let eventFocus = null;
+    let pendingCoins = null;
+    let angle = baseAngle;
+    let elevation = baseElevation;
+    let zoom = 1;
+    let shownAngle = angle;
+    let shownElevation = elevation;
+    let displayedZoom = 1;
+    let cameraView = 'overview';
+    let spin = 0;
+    let pinch = null;
+    const pan = new THREE.Vector3();
+    const touches = new Map();
+    let manualCamera = false;
+    let settingsState = settings;
+    let wasMoving = false;
+    let pointer = null;
+    let lastRender = 0;
+
+    function updateCamera() {
+        const reach = Math.cos(shownElevation) * 28;
+        camera.position.set(focus.x + Math.sin(shownAngle) * reach, focus.y + Math.sin(shownElevation) * 28,
+            focus.z + Math.cos(shownAngle) * reach);
+        camera.lookAt(focus);
+        camera.zoom = displayedZoom;
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
     }
 
     function render(now) {
         frame = 0;
+        const dt = lastRender ? Math.min(70, now - lastRender) : 16;
+        lastRender = now;
         let moving = false;
-        pawns.forEach(({ object, animation }, seat) => {
-            if (!animation) return;
+        let animated = false;
+        pawns.forEach(({ object, animations }, seat) => {
+            if (!animations.length) return;
+            while (animations.length && now >= animations[0].end) {
+                const finished = animations.shift();
+                object.position.copy(destination(finished.route.at(-1).index, seat));
+                shadowsDirty = true;
+            }
+            const [animation] = animations;
+            if (!animation) {
+                if (moveFocus === seat) {
+                    moveFocus = null;
+                    eventFocus ??= { point: object.position.clone(), until: now + 620, zoom: 1.24 };
+                }
+                return;
+            }
+            if (now < animation.start) { animated = true; return; }
             const time = now - animation.start;
             const step = Math.min(Math.floor(time / animation.stepTime), animation.route.length - 1);
             const t = THREE.MathUtils.clamp(time / animation.stepTime - step, 0, 1);
@@ -227,158 +318,471 @@ export function mountCityScene(viewport, { onTile, onFailure, onMovement }) {
             const to = destination(animation.route[step].index, seat);
             object.position.lerpVectors(from, to, t);
             object.position.y += Math.sin(t * Math.PI) * animation.route[step].hop;
-            if (t < 1 || step < animation.route.length - 1) moving = true;
-            else pawns[seat].animation = null;
+            shadowsDirty = true;
+            moving = true;
+            moveFocus = seat;
         });
+        structures.forEach(entry => {
+            if (entry.entrance === null) return;
+            const t = Math.min(1, (now - entry.entrance) / 440);
+            const scale = .14 + .86 * (1 - (1 - t) ** 3) + Math.sin(Math.PI * t) * .10;
+            entry.object.scale.setScalar(scale);
+            shadowsDirty = true;
+            if (t < 1) animated = true;
+            else entry.entrance = null;
+        });
+        if (pendingCoins && now >= pendingCoins.start) {
+            effects.coins(pendingCoins.point, now);
+            pendingCoins = null;
+        }
+        const effectState = effects.render(now);
+        shadowsDirty ||= effectState.diceMoved;
+        animated ||= effectState.animated;
         if (moving !== wasMoving) {
             wasMoving = moving;
             onMovement?.(moving);
         }
+
+        if (eventFocus && now >= eventFocus.until) eventFocus = null;
+        if (spin) {
+            angle += spin * dt;
+            spin *= Math.exp(-dt / 260);
+            if (Math.abs(spin) < .00002) spin = 0;
+        }
+        const automatic = settingsState.follow && !manualCamera && !pointer?.dragged && !reducedMotion.matches;
+        const followed = cameraView === 'player' ? pawns[moveFocus ?? activeSeat] : null;
+        const following = Boolean(followed?.object.visible);
+        const tracking = !following && automatic && moveFocus !== null;
+        const event = !following && automatic && eventFocus && now >= (eventFocus.start ?? 0) ? eventFocus : null;
+        if (following) {
+            desiredFocus.copy(followed.object.position);
+            desiredFocus.y = .17;
+        } else if (tracking || event) {
+            desiredFocus.copy(tracking ? pawns[moveFocus].object.position : event.point).multiplyScalar(tracking ? .54 : .68);
+            desiredFocus.y = .17;
+        } else {
+            desiredFocus.copy(overview).add(pan);
+        }
+        const targetZoom = tracking ? Math.max(zoom, 1.28) : event ? Math.max(zoom, event.zoom) : zoom;
+        const easing = reducedMotion.matches ? 1 : 1 - Math.exp(-dt / 112);
+        const turning = reducedMotion.matches ? 1 : 1 - Math.exp(-dt / 150);
+        focus.lerp(desiredFocus, easing);
+        displayedZoom += (targetZoom - displayedZoom) * easing;
+        shownAngle += (angle - shownAngle) * turning;
+        shownElevation += (elevation - shownElevation) * turning;
+        const easingCamera = Boolean(spin) || focus.distanceToSquared(desiredFocus) > .000006 ||
+            Math.abs(displayedZoom - targetZoom) > .001 || Math.abs(angle - shownAngle) > .0005 ||
+            Math.abs(elevation - shownElevation) > .0005;
+        if (!easingCamera) {
+            focus.copy(desiredFocus);
+            displayedZoom = targetZoom;
+            shownAngle = angle;
+            shownElevation = elevation;
+        }
+        const turnPawn = pawns[activeSeat]?.object;
+        turnRing.visible = Boolean(turnPawn?.visible);
+        if (turnRing.visible) turnRing.position.set(turnPawn.position.x, surface + .009, turnPawn.position.z);
+        updateCamera();
+        renderer.shadowMap.needsUpdate = shadowsDirty;
+        shadowsDirty = false;
         try {
             renderer.render(scene, camera);
         } catch (error) {
             onFailure(error);
             return;
         }
-        if (moving) queueFrame();
-    }
-
-    function updateCamera() {
-        const reach = Math.cos(elevation) * 30;
-        camera.position.set(Math.sin(angle) * reach, Math.sin(elevation) * 30, Math.cos(angle) * reach);
-        camera.lookAt(0, -.14, 0);
-        camera.zoom = zoom;
-        camera.updateProjectionMatrix();
-        camera.updateMatrixWorld();
-        queueFrame();
+        if (moving || animated || (automatic && eventFocus) || easingCamera || pendingCoins) queueFrame();
     }
 
     function resize() {
         const { width, height } = viewport.getBoundingClientRect();
         if (!width || !height) return;
         const ratio = width / height;
-        const halfHeight = Math.max(9.9, 9.35 / ratio);
+        const halfHeight = Math.max(boardWidth * .63, boardWidth * .7 / ratio);
         camera.left = -halfHeight * ratio;
         camera.right = halfHeight * ratio;
         camera.top = halfHeight;
         camera.bottom = -halfHeight;
         renderer.setSize(width, height, false);
         updateCamera();
+        queueFrame();
     }
 
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(viewport);
-    resize();
+    function setSettings(next) {
+        settingsState = next;
+        const quality = qualityLevels[next.quality] ?? qualityLevels.medium;
+        const night = next.night;
+        world.lighting(night);
+        scene.background = new THREE.Color(night ? 0x0d1e2b : 0x2f5444);
+        scene.fog.color.copy(scene.background);
+        floor.light(night);
+        sky.color.set(night ? 0x9db6ff : 0xffefd2);
+        sky.groundColor.set(night ? 0x3e6068 : 0x84a08d);
+        sky.intensity = night ? 1.40 : 1.82;
+        sun.color.set(night ? 0xffcca1 : 0xffe1b5);
+        sun.intensity = night ? 1.06 : 2.46;
+        fill.intensity = night ? 1.08 : .69;
+        renderer.toneMappingExposure = night ? .78 : .93;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.ratio));
+        renderer.shadowMap.enabled = sun.castShadow = Boolean(quality.shadows);
+        if (quality.shadows && sun.shadow.mapSize.x !== quality.shadows) {
+            sun.shadow.map?.dispose();
+            sun.shadow.map = null;
+            sun.shadow.mapSize.setScalar(quality.shadows);
+        }
+        town.detail.visible = quality.detail;
+        if (quality.environment && !environment) {
+            const generator = new THREE.PMREMGenerator(renderer);
+            const room = new RoomEnvironment();
+            try { environment = generator.fromScene(room, .022); }
+            finally { room.dispose(); generator.dispose(); }
+        }
+        scene.environment = quality.environment ? environment.texture : null;
+        scene.environmentIntensity = night ? .21 : .41;
+        resize();
+        refreshShadows();
+    }
 
     const controls = new AbortController();
     const eventOptions = { signal: controls.signal };
-    canvas.addEventListener('pointerdown', event => {
-        if (!event.isPrimary || event.button !== 0) return;
-        pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, angle, dragged: false };
-        canvas.setPointerCapture(event.pointerId);
-    }, eventOptions);
-    canvas.addEventListener('pointermove', event => {
-        if (pointer?.id !== event.pointerId) return;
-        const dx = event.clientX - pointer.x;
-        if (Math.hypot(dx, event.clientY - pointer.y) > 5) pointer.dragged = true;
-        if (pointer.dragged) {
-            angle = pointer.angle - dx * .009;
-            updateCamera();
-        }
-    }, eventOptions);
-    canvas.addEventListener('pointerup', event => {
-        if (pointer?.id !== event.pointerId) return;
-        const click = !pointer.dragged;
-        pointer = null;
-        if (!click) return;
+    const resizeObserver = new ResizeObserver(resize);
+    function dispose() {
+        if (disposed) return;
+        disposed = true;
+        tileHint.hidden = true;
+        cancelAnimationFrame(frame);
+        controls.abort();
+        resizeObserver.disconnect();
+        highlightGeometry.dispose();
+        highlightMaterial.dispose();
+        turnRingGeometry.dispose();
+        turnRingMaterial.dispose();
+        sun.shadow.dispose();
+        environment?.dispose();
+        floor.dispose();
+        atlas.dispose();
+        effects.dispose();
+        world.dispose();
+        scene.clear();
+        renderer.dispose();
+    }
+
+    function pickedTile(event) {
         const bounds = canvas.getBoundingClientRect();
         ray.setFromCamera(new THREE.Vector2(
             (event.clientX - bounds.left) / bounds.width * 2 - 1,
             1 - (event.clientY - bounds.top) / bounds.height * 2
         ), camera);
-        const hit = ray.intersectObjects(tileFaces, false)[0];
-        if (hit) onTile(hit.object.userData.tile);
+        return ray.intersectObjects(atlas.targets, false)[0]?.object.userData.tile;
+    }
+
+    const cameraBar = viewport.querySelector('.city-camera-bar');
+    function markView() {
+        for (const button of cameraBar?.querySelectorAll('[data-camera-view]') ?? []) {
+            button.setAttribute('aria-pressed', String(button.dataset.cameraView === cameraView));
+        }
+    }
+
+    function nearestSide(offset = 0) {
+        return baseAngle + (Math.round((angle - baseAngle) / quarterTurn) + offset) * quarterTurn;
+    }
+
+    function setView(name) {
+        const preset = cameraViews[name];
+        if (!preset) return;
+        cameraView = name;
+        angle = nearestSide();
+        elevation = preset.elevation;
+        zoom = preset.zoom;
+        spin = 0;
+        pan.set(0, 0, 0);
+        manualCamera = false;
+        eventFocus = null;
+        markView();
+        queueFrame();
+    }
+
+    function rotateSide(direction) {
+        spin = 0;
+        angle = nearestSide(direction);
+        queueFrame();
+    }
+
+    function adjustView(yaw, tilt, scale) {
+        angle = yaw;
+        elevation = THREE.MathUtils.clamp(tilt, minElevation, maxElevation);
+        zoom = THREE.MathUtils.clamp(scale, .68, 3.4);
+        manualCamera = true;
+        eventFocus = null;
+        tileHint.hidden = true;
+        queueFrame();
+    }
+
+    // Turning keeps the follow view locked on the pawn; any other manual move frees the camera.
+    function leaveView(turning = false) {
+        if (cameraView === 'custom' || (turning && cameraView === 'player')) return;
+        cameraView = 'custom';
+        markView();
+    }
+
+    const panRight = new THREE.Vector3();
+    const panForward = new THREE.Vector3();
+    function panBy(dx, dy) {
+        const height = canvas.clientHeight || 1;
+        const unit = (camera.top - camera.bottom) / displayedZoom / height;
+        panRight.set(Math.cos(shownAngle), 0, -Math.sin(shownAngle));
+        panForward.set(-Math.sin(shownAngle), 0, -Math.cos(shownAngle));
+        // The settled pan target starts from the current focus so a following view hands over smoothly.
+        if (cameraView === 'player') pan.copy(focus).sub(overview).setY(0);
+        pan.addScaledVector(panRight, -dx * unit).addScaledVector(panForward, dy * unit / Math.max(.35, Math.sin(shownElevation)));
+        const limit = boardWidth * .55;
+        pan.x = THREE.MathUtils.clamp(pan.x, -limit, limit);
+        pan.z = THREE.MathUtils.clamp(pan.z, -limit, limit);
+        leaveView();
+        manualCamera = true;
+        eventFocus = null;
+        tileHint.hidden = true;
+        queueFrame();
+    }
+
+    function touchSpread() {
+        const [a, b] = [...touches.values()];
+        return { distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
+
+    cameraBar?.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if (button.dataset.cameraView) setView(button.dataset.cameraView);
+        else if (button.dataset.camera === 'left') rotateSide(-1);
+        else if (button.dataset.camera === 'right') rotateSide(1);
+        else if (button.dataset.camera === 'in') adjustView(angle, elevation, zoom * 1.22);
+        else if (button.dataset.camera === 'out') adjustView(angle, elevation, zoom / 1.22);
     }, eventOptions);
-    canvas.addEventListener('pointercancel', () => { pointer = null; }, eventOptions);
+    markView();
+
+    canvas.addEventListener('contextmenu', event => event.preventDefault(), eventOptions);
+    canvas.addEventListener('dblclick', () => setView(cameraView === 'custom' ? 'overview' : cameraView), eventOptions);
+    canvas.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'touch') {
+            touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+            if (touches.size === 2) {
+                pointer = null;
+                pinch = { ...touchSpread(), zoom };
+                canvas.setPointerCapture(event.pointerId);
+                return;
+            }
+        }
+        if (touches.size > 2 || (event.button !== 0 && event.button !== 2)) return;
+        spin = 0;
+        pointer = {
+            id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY,
+            lastTime: event.timeStamp, velocity: 0, angle, elevation, dragged: false, panning: event.button === 2 || event.shiftKey
+        };
+        canvas.setPointerCapture(event.pointerId);
+    }, eventOptions);
+    canvas.addEventListener('pointermove', event => {
+        if (touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (pinch && touches.size === 2) {
+            const spread = touchSpread();
+            adjustView(angle, elevation, pinch.zoom * spread.distance / pinch.distance);
+            panBy(spread.x - pinch.x, spread.y - pinch.y);
+            pinch.x = spread.x;
+            pinch.y = spread.y;
+            return;
+        }
+        if (!pointer) {
+            if (event.pointerType === 'touch') return;
+            const tile = cityTiles[pickedTile(event)];
+            tileHint.hidden = !tile;
+            if (tile) tileHint.textContent = tile.name + ' · ' + (tile.price ? 'Giá ' + money.format(tile.price) : cityLabels[tile.kind]);
+            return;
+        }
+        if (pointer.id !== event.pointerId) return;
+        const dx = event.clientX - pointer.x;
+        const dy = event.clientY - pointer.y;
+        if (Math.hypot(dx, dy) > 5) pointer.dragged = true;
+        if (pointer.dragged) {
+            if (pointer.panning) {
+                panBy(event.clientX - pointer.lastX, event.clientY - pointer.lastY);
+            } else {
+                const elapsed = Math.max(1, event.timeStamp - pointer.lastTime);
+                pointer.velocity = -(event.clientX - pointer.lastX) * .008 / elapsed;
+                adjustView(pointer.angle - dx * .008, pointer.elevation + dy * .007, zoom);
+                leaveView(true);
+            }
+        }
+        pointer.lastX = event.clientX;
+        pointer.lastY = event.clientY;
+        pointer.lastTime = event.timeStamp;
+    }, eventOptions);
+    canvas.addEventListener('pointerup', event => {
+        touches.delete(event.pointerId);
+        if (touches.size < 2) pinch = null;
+        if (pointer?.id !== event.pointerId) return;
+        const { dragged, panning, velocity, lastTime } = pointer;
+        pointer = null;
+        if (dragged) {
+            // A quick flick keeps the board turning briefly, like a physical turntable.
+            if (!panning && !reducedMotion.matches && event.timeStamp - lastTime < 80) spin = THREE.MathUtils.clamp(velocity, -.006, .006);
+            queueFrame();
+            return;
+        }
+        const index = pickedTile(event);
+        if (index !== undefined) select(index);
+    }, eventOptions);
+    canvas.addEventListener('pointerleave', () => { tileHint.hidden = true; }, eventOptions);
+    function cancelPointer(event) {
+        touches.delete(event.pointerId);
+        if (touches.size < 2) pinch = null;
+        if (pointer?.id !== event.pointerId) return;
+        pointer = null;
+        queueFrame();
+    }
+    canvas.addEventListener('pointercancel', cancelPointer, eventOptions);
+    canvas.addEventListener('lostpointercapture', cancelPointer, eventOptions);
+    canvas.addEventListener('wheel', event => {
+        event.preventDefault();
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
+        const delta = THREE.MathUtils.clamp(event.deltaY * unit, -220, 220);
+        adjustView(angle, elevation, zoom * Math.exp(-delta * .002));
+    }, { ...eventOptions, passive: false });
+    canvas.addEventListener('keydown', event => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const views = { 1: 'overview', 2: 'top', 3: 'street', 4: 'player', 0: 'overview', Home: 'overview' };
+        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        if (Object.hasOwn(views, key)) {
+            event.preventDefault();
+            setView(views[key]);
+            return;
+        }
+        if (key === 'q' || key === 'e') {
+            event.preventDefault();
+            rotateSide(key === 'q' ? -1 : 1);
+            return;
+        }
+        if (event.shiftKey && key.startsWith('Arrow')) {
+            event.preventDefault();
+            const step = 46;
+            panBy(key === 'ArrowLeft' ? step : key === 'ArrowRight' ? -step : 0, key === 'ArrowUp' ? step : key === 'ArrowDown' ? -step : 0);
+            return;
+        }
+        const adjustments = {
+            ArrowLeft: [-.15, 0, 1], ArrowRight: [.15, 0, 1],
+            ArrowUp: [0, -.12, 1], ArrowDown: [0, .12, 1],
+            '+': [0, 0, 1.16], '=': [0, 0, 1.16], '-': [0, 0, 1 / 1.16]
+        };
+        if (!Object.hasOwn(adjustments, key)) return;
+        event.preventDefault();
+        const [yaw, tilt, scale] = adjustments[key];
+        adjustView(angle + yaw, elevation + tilt, zoom * scale);
+        if (yaw || tilt) leaveView(true);
+    }, eventOptions);
     canvas.addEventListener('webglcontextlost', event => {
         event.preventDefault();
         onFailure(new Error('WebGL context lost'));
     }, eventOptions);
 
-    return {
-        update(game, selected) {
+    try {
+        setSettings(settings);
+        resizeObserver.observe(viewport);
+        world.preload().then(() => {
             if (disposed) return;
-            const fresh = game !== gameIdentity;
-            const freshTravel = game.travel !== previousTravel ? game.travel : null;
-            gameIdentity = game;
-            previousTravel = game.travel;
-            highlight.position.copy(tilePoints[selected]).add(new THREE.Vector3(0, .023, 0));
+            for (const group of [town.core, town.detail, landmarks]) world.batch(group);
+            refreshShadows();
+        });
+    } catch (error) {
+        dispose();
+        throw error;
+    }
+
+    return {
+        update(game, selected, feedback, snap = false) {
+            if (disposed) return;
+            const fresh = !initialized || snap;
+            const freshTravel = !fresh && feedback ? game.travel : null;
+            initialized = true;
+            if (fresh) {
+                effects.reset();
+                moveFocus = eventFocus = pendingCoins = null;
+            }
+            if (freshTravel?.length || feedback?.dice || feedback?.focus != null) manualCamera = false;
+            const now = performance.now();
+            const diceDelay = feedback?.dice?.length === 2 ? effects.roll(feedback.dice, now, reducedMotion.matches) : 0;
+            const changedLots = [];
+            highlight.position.copy(points[selected]).add(new THREE.Vector3(0, .017, 0));
             structures.forEach((current, index) => {
                 const lot = game.lots[index];
                 const key = lot?.owner == null ? 'vacant' : [lot.owner, lot.level, lot.mortgaged].join('/');
                 if (key === current.key) return;
+                const appeared = !fresh && lot?.owner != null &&
+                    (!current.object || lot.level > current.level || lot.owner !== current.owner);
                 current.object?.removeFromParent();
                 current.object = null;
+                current.entrance = null;
                 current.key = key;
+                current.level = lot?.level;
+                current.owner = lot?.owner;
+                atlas.paint(index, lot);
+                shadowsDirty = true;
                 if (lot?.owner == null) return;
-                const object = new THREE.Group();
-                const point = tilePoints[index];
-                object.position.copy(point).addScaledVector(inward(point), -.43);
-                if (lot.level === 5) {
-                    world.hotel(object);
-                    object.scale.setScalar(.57);
-                } else if (lot.level > 0) {
-                    for (let house = 0; house < lot.level; house++) {
-                        world.house(object, (house % 2 - .5) * .44, (Math.floor(house / 2) - .5) * .36, .41, playerColors[lot.owner]);
-                    }
-                }
-                world.box(object, lot.mortgaged ? 0x777d73 : playerColors[lot.owner], .29, .09, .21, .31, .052, .13);
-                scene.add(object);
+                const offset = index % citySideLength;
+                // Lots beside a corner lean away from it so neighbouring lots never collide.
+                const shift = offset === 1 ? -.3 : offset === citySideLength - 1 ? .3 : 0;
+                const object = world.lot(scene, { ...lot, group: cityTiles[index].group, land: cityTiles[index].kind === 'land' });
+                object.position.copy(onTile(index, shift, -lotDepth, lotHeight));
+                object.rotation.y = -rotations[index];
                 current.object = object;
+                if (appeared && !reducedMotion.matches) {
+                    current.entrance = now;
+                    object.scale.setScalar(.14);
+                }
+                if (appeared) changedLots.push(index);
             });
+
+            let movementEnd = now + diceDelay;
             pawns.forEach((pawn, seat) => {
                 const player = game.players[seat];
-                pawn.object.visible = Boolean(player && !player.out);
-                if (!pawn.object.visible) {
+                const visible = Boolean(player && !player.out);
+                if (pawn.object.visible !== visible) shadowsDirty = true;
+                pawn.object.visible = visible;
+                if (!visible) {
                     pawn.position = null;
-                    pawn.animation = null;
+                    pawn.animations.length = 0;
+                    if (moveFocus === seat) moveFocus = null;
                     return;
                 }
                 const target = player.position;
                 if (fresh || pawn.position === null || reducedMotion.matches) {
                     pawn.object.position.copy(destination(target, seat));
-                    pawn.animation = null;
-                } else if (pawn.position !== target || freshTravel?.some(leg => leg.seat === seat)) {
-                    const route = movementFrom(freshTravel, seat, pawn.position, target);
-                    pawn.animation = {
-                        route, start: performance.now(), stepTime: Math.min(220, 1600 / route.length), origin: pawn.object.position.clone()
-                    };
+                    pawn.animations.length = 0;
+                    shadowsDirty = true;
+                } else {
+                    const route = cityMovement(freshTravel, seat, pawn.position, target);
+                    if (route.length) {
+                        const previous = pawn.animations.at(-1);
+                        const start = Math.max(now + diceDelay, previous?.end ?? now);
+                        const stepTime = Math.min(170, 1400 / route.length);
+                        pawn.animations.push({ route, start, stepTime, end: start + route.length * stepTime,
+                            origin: previous ? destination(pawn.position, seat) : pawn.object.position.clone() });
+                    }
                 }
+                movementEnd = Math.max(movementEnd, pawn.animations.at(-1)?.end ?? now);
                 pawn.position = target;
             });
+            activeSeat = game.winner == null ? game.turn : null;
+            if (activeSeat != null) turnRingMaterial.color.setHex(playerColors[activeSeat]);
+            const center = feedback?.focus ?? changedLots[0];
+            if (center != null && settingsState.follow && !reducedMotion.matches) {
+                eventFocus = { point: points[center], start: movementEnd, until: movementEnd + 1450, zoom: 1.49 };
+            }
+            if (feedback?.coins != null && !reducedMotion.matches) {
+                pendingCoins = { point: points[feedback.coins], start: movementEnd };
+            }
             queueFrame();
+            return movementEnd;
         },
-        camera(command) {
-            if (command === 'left') angle -= Math.PI / 8;
-            if (command === 'right') angle += Math.PI / 8;
-            if (command === 'in') zoom = Math.min(1.8, zoom * 1.17);
-            if (command === 'out') zoom = Math.max(.73, zoom / 1.17);
-            if (command === 'reset') { angle = baseAngle; zoom = 1; }
-            updateCamera();
-        },
-        dispose() {
-            disposed = true;
-            cancelAnimationFrame(frame);
-            controls.abort();
-            resizeObserver.disconnect();
-            flat.dispose();
-            highlightGeometry.dispose();
-            highlightMaterial.dispose();
-            sun.shadow.dispose();
-            textures.forEach(texture => texture.dispose());
-            materials.forEach(material => material.dispose());
-            world.dispose();
-            renderer.dispose();
-        }
+        settings(next) { setSettings(next); },
+        dispose
     };
 }

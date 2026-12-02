@@ -98,13 +98,13 @@ function paintChess(ctx) {
 
 function paintXiangqi(ctx, width, depth) {
     const stain = ctx.createLinearGradient(-5, -5, 4, 5);
-    stain.addColorStop(0, '#bf8954');
-    stain.addColorStop(.54, '#f1cc90');
-    stain.addColorStop(1, '#d49a5c');
+    stain.addColorStop(0, '#263a4b');
+    stain.addColorStop(.54, '#3c5467');
+    stain.addColorStop(1, '#2a4052');
     ctx.fillStyle = stain;
     ctx.fillRect(-width / 2, -depth / 2, width, depth);
-    grain(ctx, width, depth, '#733f202c', 215);
-    ctx.strokeStyle = '#63351e';
+    grain(ctx, width, depth, '#0f1e2b38', 215);
+    ctx.strokeStyle = '#afc1cd';
     ctx.lineWidth = .038;
     ctx.strokeRect(-4.23, -4.77, 8.46, 9.54);
     ctx.lineWidth = .026;
@@ -135,7 +135,7 @@ function paintXiangqi(ctx, width, depth) {
     }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#775035';
+    ctx.fillStyle = '#d4dfe6';
     ctx.font = '600 .29px Georgia, serif';
     ctx.fillText('SỞ  HÀ', -2.05, .02);
     ctx.fillText('HÁN  GIỚI', 2.05, .02);

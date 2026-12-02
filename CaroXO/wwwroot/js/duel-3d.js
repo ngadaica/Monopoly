@@ -21,7 +21,7 @@ export function mountDuelScene(viewport, variant, onCell, onFailure) {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     const scene = new THREE.Scene();
-    const backdrop = chess ? 0x263b35 : 0x382b29;
+    const backdrop = chess ? 0x263b35 : 0x202d39;
     scene.background = new THREE.Color(backdrop);
     scene.fog = new THREE.Fog(backdrop, 27, 45);
     const camera = new THREE.OrthographicCamera(-6, 6, 6, -6, .08, 47);
@@ -60,9 +60,9 @@ export function mountDuelScene(viewport, variant, onCell, onFailure) {
         mesh.castShadow = mesh.receiveShadow = true;
         scene.add(mesh);
     }
-    layer(chess ? 0x231a19 : 0x482423, width + .5, .52, depth + .5, -.067, .19);
-    layer(0xac7a44, width + .30, .087, depth + .30, .198, .04, .61);
-    layer(chess ? 0x4e382c : 0x8d4c32, width + .23, .22, depth + .23, .288, .09);
+    layer(chess ? 0x231a19 : 0x182936, width + .5, .52, depth + .5, -.067, .19);
+    layer(chess ? 0xac7a44 : 0x7c96a8, width + .30, .087, depth + .30, .198, .04, .61);
+    layer(chess ? 0x4e382c : 0x455b6b, width + .23, .22, depth + .23, .288, .09);
     const face = new THREE.Mesh(remember(new THREE.PlaneGeometry(width, depth)),
         remember(new THREE.MeshStandardMaterial({ map: texture, roughness: .80 })));
     face.rotation.x = -Math.PI / 2;
@@ -88,7 +88,7 @@ export function mountDuelScene(viewport, variant, onCell, onFailure) {
     const moveRing = remember(new THREE.RingGeometry(.405, .486, 36));
     const markerMaterials = Object.fromEntries(Object.entries({
         selected: [0xf6c263, .64], last: [0xf4dc84, .34], target: [0x244e40, .87], check: [0xf15d4a, .73],
-        movedFrom: [0xac6824, .78], movedTo: [0xffd451, .96], captured: [0xc6372c, .96]
+        movedFrom: [0xf0b458, .90], movedTo: [0xffd451, .96], captured: [0xff7467, .96]
     }).map(([key, [color, opacity]]) => [key, remember(new THREE.MeshBasicMaterial({
         color, opacity, transparent: true, depthWrite: false, toneMapped: false
     }))]));

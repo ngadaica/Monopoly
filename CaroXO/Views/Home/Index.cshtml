@@ -173,6 +173,8 @@
                     <option value="easy">Dễ</option>
                     <option value="medium" selected>Trung bình</option>
                     <option value="hard">Khó</option>
+                    <option value="expert" data-xiangqi-level hidden disabled>Cực khó</option>
+                    <option value="master" data-xiangqi-level hidden disabled>Kiện tướng</option>
                 </select>
             </label>
             <p id="duel-ai-notice" class="duel-ai-notice" role="status" hidden></p>
@@ -251,19 +253,8 @@
                     <p id="city-camera-help" class="sr-only">Kéo chuột trái để xoay và nghiêng, kéo chuột phải hoặc giữ Shift để di chuyển, lăn chuột để thu phóng, nhấp đúp để về góc đã chọn. Phím 1 đến 4 chọn góc camera, Q và E xoay sang cạnh bàn kế bên, F bật toàn màn hình. Trên màn hình cảm ứng, chụm hai ngón để thu phóng và di chuyển.</p>
                 </div>
                 <div id="duel-tools" class="duel-tools" hidden>
-                    <div class="city-view-switch" role="group" aria-label="Kiểu bàn cờ">
-                        <button type="button" data-duel-view="3d" aria-pressed="false">3D</button>
-                        <button type="button" data-duel-view="2d" aria-pressed="true">2D</button>
-                    </div>
+                    <p id="duel-computer-move" class="duel-computer-move" role="status" hidden></p>
                     <button type="button" class="button button-light duel-flip" data-duel-flip aria-pressed="false">Lật bàn</button>
-                    <p id="duel-notice" class="city-view-notice" role="status"></p>
-                </div>
-                <p id="duel-computer-move" class="duel-computer-move" role="status" hidden></p>
-                <div id="duel-scene" class="duel-scene" hidden>
-                    <div class="duel-viewport">
-                        <canvas tabindex="0" aria-label="Góc nhìn bàn 3D" aria-describedby="duel-camera-help"></canvas>
-                    </div>
-                    <p id="duel-camera-help" class="sr-only">Kéo chuột để xoay bàn, lăn chuột để thu phóng. Dùng bàn 2D để chọn quân bằng bàn phím.</p>
                 </div>
                 <div id="board"></div>
             </div>

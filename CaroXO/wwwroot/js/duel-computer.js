@@ -1,8 +1,9 @@
 import { chessComputerPosition, chessMoves } from './chess-game.js?v=2';
-import { xiangqiMoves } from './xiangqi-game.js?v=2';
+import { xiangqiMoves } from './xiangqi-game.js?v=4';
 
 export const computerSeat = 1;
 export const computerLevels = ['easy', 'medium', 'hard'];
+export const advancedXiangqiLevels = ['expert', 'master'];
 
 export function firstComputerMove(game) {
     const movesFrom = game.variant === 'co-vua' ? chessMoves : xiangqiMoves;
@@ -38,12 +39,13 @@ export function setupDuelComputer(onMove) {
         try {
             const { game, level } = job;
             const state = game.variant === 'co-vua' ? chessComputerPosition(game) : game;
-            const worker = new Worker(new URL('./duel-ai-worker.js?v=1', import.meta.url), { type: 'module' });
+            const worker = new Worker(new URL('./duel-ai-worker.js?v=2', import.meta.url), { type: 'module' });
             job.worker = worker;
             worker.onmessage = event => finish(job, event.data);
             worker.onerror = event => { event.preventDefault(); finish(job, null); };
             worker.onmessageerror = () => finish(job, null);
-            job.watchdog = setTimeout(() => finish(job, null), 5000);
+            const advanced = game.variant === 'co-tuong' && advancedXiangqiLevels.includes(level);
+            job.watchdog = setTimeout(() => finish(job, null), advanced ? 6500 : 5000);
             worker.postMessage({ variant: game.variant, state, level });
         } catch {
             finish(job, null);

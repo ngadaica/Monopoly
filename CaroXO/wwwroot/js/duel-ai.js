@@ -1,10 +1,14 @@
 import { createChessSearch } from './chess-game.js?v=2';
-import { createXiangqiSearch } from './xiangqi-game.js?v=2';
+import { createXiangqiSearch } from './xiangqi-game.js?v=4';
 
 const levels = {
     easy: { depth: 1, quiet: 0, ms: 150, nodes: 600 },
     medium: { depth: 3, quiet: 1, ms: 320, nodes: 7500 },
     hard: { depth: 5, quiet: 3, ms: 1050, nodes: 40000 }
+};
+const advancedXiangqiProfiles = {
+    expert: { depth: 7, quiet: 3, ms: 2250, nodes: 120000 },
+    master: { depth: 9, quiet: 3, ms: 4800, nodes: 500000 }
 };
 const chessValues = { p: 100, n: 320, b: 337, r: 510, q: 952, k: 0 };
 const xiangqiValues = { p: 115, a: 205, e: 211, h: 420, c: 450, r: 910, k: 0 };
@@ -68,21 +72,24 @@ function evaluate(position, chess, values) {
 export function chooseComputerMove({ variant, state, level }, random = Math.random) {
     const chess = variant === 'co-vua';
     const position = chess ? createChessSearch(state) : createXiangqiSearch(state);
-    const profile = Object.hasOwn(levels, level) ? levels[level] : levels.medium;
+    const advanced = !chess && Object.hasOwn(advancedXiangqiProfiles, level);
+    const profile = advanced ? advancedXiangqiProfiles[level] : Object.hasOwn(levels, level) ? levels[level] : levels.medium;
     const values = chess ? chessValues : xiangqiValues;
     const roots = position.moves();
     if (position.result(null, roots)) return null;
     const deadline = performance.now() + profile.ms;
     const timeout = Symbol('search budget');
     let nodes = 0;
+    const cutoffMoves = advanced ? [] : null;
 
     function checkBudget() {
         if (nodes >= profile.nodes || performance.now() >= deadline) throw timeout;
     }
 
-    const priority = move => (move.captured ? 200 + 10 * values[move.captured] - values[move.piece ?? move.kind] : 0) +
+    const priority = (move, cutoff) => (move.captured ? 200 + 10 * values[move.captured] - values[move.piece ?? move.kind]
+        : cutoff && move.from === cutoff.from && move.to === cutoff.to ? 150 : 0) +
         (move.promotion ? 9000 + values[move.promotion] : 0);
-    const ordered = moves => moves.sort((a, b) => priority(b) - priority(a));
+    const ordered = (moves, cutoff) => moves.sort((a, b) => priority(b, cutoff) - priority(a, cutoff));
 
     function follow(move, depth, alpha, beta, ply, quiet) {
         const previous = position.push(move);
@@ -92,7 +99,8 @@ export function chooseComputerMove({ variant, state, level }, random = Math.rand
 
     function search(depth, alpha, beta, ply, quiet, last) {
         if ((++nodes & 31) === 0) checkBudget();
-        const legal = position.moves();
+        const capturesOnly = advanced && depth === 0 && !position.checked();
+        const legal = capturesOnly ? null : position.moves();
         const result = position.result(last, legal);
         if (result) return result.winner == null ? 0 :
             (result.winner === position.side() ? 1 : -1) * (mate - ply);
@@ -106,15 +114,18 @@ export function chooseComputerMove({ variant, state, level }, random = Math.rand
                 best = evaluate(position, chess, values);
                 if (best >= beta) return best;
                 alpha = Math.max(alpha, best);
-                moves = legal.filter(move => move.captured || move.promotion);
+                moves = capturesOnly ? position.moves(true) : legal.filter(move => move.captured || move.promotion);
             }
             quiet--;
         }
-        for (const move of ordered(moves)) {
+        for (const move of ordered(moves, cutoffMoves?.[ply])) {
             const score = follow(move, Math.max(0, depth - 1), alpha, beta, ply + 1, quiet);
             best = Math.max(best, score);
             alpha = Math.max(alpha, best);
-            if (alpha >= beta) break;
+            if (alpha >= beta) {
+                if (cutoffMoves && depth > 0 && !move.captured) cutoffMoves[ply] = move;
+                break;
+            }
         }
         return best;
     }

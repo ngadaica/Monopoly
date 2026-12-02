@@ -1,7 +1,7 @@
 import { chessClaim, chessMoves, chessSquare, promotions } from './chess-game.js?v=2';
-import { xiangqiMoves, xiangqiSquare } from './xiangqi-game.js?v=3';
+import { xiangqiMoves, xiangqiSquare } from './xiangqi-game.js?v=4';
 import { chessIsPaused } from './chess-clock.js?v=2';
-import { duelBoardImage, duelLayout, duelPoint, duelSymbol, loadDuelLetters, xiangqiMotion } from './duel-art.js';
+import { duelBoardImage, duelLayout, duelPoint, duelSymbol, xiangqiMotion } from './duel-art.js';
 
 const images = new Map();
 const button = (type, label, value = '', light = false) =>
@@ -10,13 +10,8 @@ const button = (type, label, value = '', light = false) =>
 
 export function setupDuelView(board, dispatch) {
     const tools = document.querySelector('#duel-tools');
-    const stage = document.querySelector('#duel-scene');
-    const viewport = stage.querySelector('.duel-viewport');
-    const notice = document.querySelector('#duel-notice');
     const computerNotice = document.querySelector('#duel-computer-move');
-    const toggleButtons = [...tools.querySelectorAll('[data-duel-view]')];
     const flipButton = tools.querySelector('[data-duel-flip]');
-    const gamePanel = document.querySelector('#game-panel');
     const status = document.querySelector('#turn-name');
     const tag = document.querySelector('#turn-tag');
     const message = document.querySelector('#turn-message');
@@ -36,14 +31,7 @@ export function setupDuelView(board, dispatch) {
     let choices = [];
     let promotionOptions = [];
     let claimMode = false;
-    let preferred = '3d';
-    let scene;
     let skin;
-    let loading = false;
-    let unavailable = false;
-    let generation = 0;
-    try { if (localStorage.getItem('hoi-ban-co.duel-view') === '2d') preferred = '2d'; }
-    catch { /* The preference is optional. */ }
 
     const chess = () => game.variant === 'co-vua';
     const showName = side => duelLayout(game.variant).sides[side];
@@ -103,7 +91,7 @@ export function setupDuelView(board, dispatch) {
         };
     }
 
-    function refresh(snap = false, moveToAnimate = null) {
+    function refresh(moveToAnimate = null) {
         if (!game) return;
         const variant = game.variant;
         const { width, depth, columns, rows, names } = duelLayout(variant);
@@ -139,7 +127,7 @@ export function setupDuelView(board, dispatch) {
                 (piece ? pieceToken(piece) : '') + '</button>';
         }).join('');
         if (focusedCell != null) board.querySelector('[data-value="' + focusedCell + '"]')?.focus({ preventScroll: true });
-        if (moveToAnimate && !scene && !matchMedia('(prefers-reduced-motion: reduce)').matches) animateXiangqiMove(moveToAnimate);
+        if (moveToAnimate && !matchMedia('(prefers-reduced-motion: reduce)').matches) animateXiangqiMove(moveToAnimate);
 
         const showComputerMove = !chess() && playingComputer;
         const computerMove = showComputerMove ? game.history.findLast(move => move.side !== currentSeat) : null;
@@ -180,7 +168,6 @@ export function setupDuelView(board, dispatch) {
         extra.innerHTML = last ? '<section class="duel-history"><h3>Nước đi gần đây</h3><ol reversed start="' + game.history.length +
             '">' + game.history.slice(-8).reverse().map(move => '<li><span>' + showName(move.side) + '</span><b>' +
                 (chess() ? move.label : describeMove(move, names)) + '</b></li>').join('') + '</ol></section>' : '';
-        scene?.update(game, { flipped, source, targets, snap });
     }
 
     function controlsMarkup() {
@@ -199,46 +186,6 @@ export function setupDuelView(board, dispatch) {
         return answer + (canClaim ? button('duel-claim', 'Yêu cầu hòa') : '') +
             (playingComputer || game.drawOffer != null ? '' : button('duel-offer', 'Đề nghị hòa', '', true)) +
             button('duel-resign', 'Chịu thua', '', true);
-    }
-
-    function setBoardVisible() {
-        stage.hidden = !scene;
-        board.hidden = Boolean(scene);
-        toggleButtons.forEach(toggle => toggle.setAttribute('aria-pressed', String(toggle.dataset.duelView === (scene ? '3d' : '2d'))));
-    }
-
-    function stop() {
-        generation++;
-        loading = false;
-        const previous = scene;
-        scene = null;
-        previous?.dispose();
-        setBoardVisible();
-    }
-
-    function failure() {
-        unavailable = true;
-        stop();
-        notice.textContent = 'Bàn 3D không khả dụng trên thiết bị này. Bạn có thể tiếp tục ở chế độ 2D.';
-    }
-
-    async function load() {
-        if (preferred !== '3d' || !game || scene || loading || unavailable) return;
-        loading = true;
-        const requested = generation;
-        notice.textContent = 'Đang mở bàn 3D…';
-        try {
-            const [{ mountDuelScene }] = await Promise.all([import('./duel-3d.js?v=2'), loadDuelLetters(game.variant)]);
-            if (requested !== generation) return;
-            scene = mountDuelScene(viewport, game.variant, pick, failure);
-            setBoardVisible();
-            notice.textContent = '';
-            refresh(true);
-        } catch {
-            if (requested === generation) failure();
-        } finally {
-            if (requested === generation) loading = false;
-        }
     }
 
     function sendMove(move) {
@@ -269,13 +216,6 @@ export function setupDuelView(board, dispatch) {
         refresh();
     }
 
-    for (const toggle of toggleButtons) toggle.addEventListener('click', () => {
-        preferred = toggle.dataset.duelView;
-        try { localStorage.setItem('hoi-ban-co.duel-view', preferred); } catch { /* Applies to this visit. */ }
-        notice.textContent = '';
-        if (preferred === '2d') stop();
-        else { unavailable = false; load(); }
-    });
     flipButton.addEventListener('click', () => {
         flipped = !flipped;
         flipButton.setAttribute('aria-pressed', String(flipped));
@@ -318,9 +258,7 @@ export function setupDuelView(board, dispatch) {
             result = next.result;
             allowed = canPlay;
             tools.hidden = false;
-            refresh(snap, moveToAnimate);
-            setBoardVisible();
-            load();
+            refresh(moveToAnimate);
         },
         action(type, value) {
             switch (type) {
@@ -355,15 +293,12 @@ export function setupDuelView(board, dispatch) {
             currentSeat = undefined;
             playingComputer = false;
             canAnswerDraw = false;
-            unavailable = false;
             clearSelection();
             tools.hidden = true;
-            notice.textContent = '';
             computerNotice.hidden = true;
             computerNotice.textContent = '';
             for (const key of ['--duel-ratio', '--duel-surface', '--duel-cell-width', '--duel-cell-height']) board.style.removeProperty(key);
             delete board.dataset.flipped;
-            stop();
         }
     };
 }

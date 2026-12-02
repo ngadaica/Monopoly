@@ -15,13 +15,6 @@ export const duelLayout = variant => variant === 'co-vua' ? chess : xiangqi;
 export const duelSymbol = (variant, { kind, side }) => variant === 'co-vua' ? chess.symbols[kind] : xiangqi.symbols[side][kind];
 export const xiangqiMotion = { travel: 460, capture: 260 };
 
-export async function loadDuelLetters(variant) {
-    if (variant !== 'co-tuong') return;
-    const glyphs = xiangqi.symbols.flatMap(side => Object.values(side)).join('');
-    try { await document.fonts.load('700 40px "Duel CJK"', glyphs); }
-    catch { /* The Vietnamese name stays available below every glyph. */ }
-}
-
 export function duelPoint(variant, index) {
     const { columns, rows } = duelLayout(variant);
     return [index % columns - (columns - 1) / 2, Math.floor(index / columns) - (rows - 1) / 2];
@@ -97,17 +90,41 @@ function paintChess(ctx) {
 }
 
 function paintXiangqi(ctx, width, depth) {
-    const stain = ctx.createLinearGradient(-5, -5, 4, 5);
-    stain.addColorStop(0, '#263a4b');
-    stain.addColorStop(.54, '#3c5467');
-    stain.addColorStop(1, '#2a4052');
-    ctx.fillStyle = stain;
+    const lacquer = ctx.createLinearGradient(-width / 2, -depth / 2, width / 2, depth / 2);
+    lacquer.addColorStop(0, '#122b2a');
+    lacquer.addColorStop(.48, '#2b5249');
+    lacquer.addColorStop(1, '#132e2b');
+    ctx.fillStyle = lacquer;
     ctx.fillRect(-width / 2, -depth / 2, width, depth);
-    grain(ctx, width, depth, '#0f1e2b38', 215);
-    ctx.strokeStyle = '#afc1cd';
-    ctx.lineWidth = .038;
+    grain(ctx, width, depth, '#071c1a30', 180);
+
+    ctx.fillStyle = '#102e2b';
+    ctx.fillRect(-4, -.5, 8, 1);
+    ctx.strokeStyle = '#6c93836b';
+    ctx.lineWidth = .015;
+    for (const offset of [-.34, -.24, .24, .34]) {
+        ctx.beginPath();
+        ctx.moveTo(-3.83, offset);
+        for (let x = -3.83; x < 3.84; x += .06) ctx.lineTo(x, offset + Math.sin(x * 3.5) * .043);
+        ctx.stroke();
+    }
+    ctx.fillStyle = '#a9cbb6';
+    ctx.save();
+    ctx.translate(0, .02);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-.075, -.075, .15, .15);
+    ctx.restore();
+
+    ctx.strokeStyle = '#86a897';
+    ctx.lineWidth = .018;
+    ctx.strokeRect(-4.45, -4.96, 8.9, 9.92);
     ctx.strokeRect(-4.23, -4.77, 8.46, 9.54);
-    ctx.lineWidth = .026;
+    for (const x of [-4.36, 4.36]) for (const y of [-4.86, 4.86]) {
+        ctx.fillStyle = '#a7c9b5';
+        ctx.fillRect(x - .045, y - .045, .09, .09);
+    }
+    ctx.strokeStyle = '#9ab8a7';
+    ctx.lineWidth = .021;
     ctx.beginPath();
     for (let y = -4.5; y <= 4.5; y++) { ctx.moveTo(-4, y); ctx.lineTo(4, y); }
     for (let x = -4; x <= 4; x++) {
@@ -135,11 +152,11 @@ function paintXiangqi(ctx, width, depth) {
     }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#d4dfe6';
-    ctx.font = '600 .29px Georgia, serif';
+    ctx.fillStyle = '#d4e2d2';
+    ctx.font = '600 .27px Georgia, serif';
     ctx.fillText('SỞ  HÀ', -2.05, .02);
     ctx.fillText('HÁN  GIỚI', 2.05, .02);
-    ctx.font = '600 .15px "Segoe UI", sans-serif';
+    ctx.font = '600 .145px "Segoe UI", sans-serif';
     for (let x = -4; x <= 4; x++) {
         ctx.fillText(5 - x, x, 4.92);
         ctx.save();

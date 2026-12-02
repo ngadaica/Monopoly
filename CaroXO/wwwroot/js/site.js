@@ -10,10 +10,10 @@ import { setupCityView } from './city-view.js?v=10';
 import { renderCaro, renderHorse, renderCity, setupTradeForm, setupCityAssetList, dieFaces } from './boards.js?v=16';
 import { createRoom, joinRoom, saveMember, loadMember, forgetMember, copyRoomInvite, RoomConnection } from './rooms.js?v=19';
 import { newChess, playChess, claimChessDraw } from './chess-game.js?v=2';
-import { newXiangqi, playXiangqi } from './xiangqi-game.js?v=3';
+import { newXiangqi, playXiangqi } from './xiangqi-game.js?v=4';
 import { duelLayout } from './duel-art.js';
-import { setupDuelView } from './duel-view.js?v=5';
-import { computerLevels, computerSeat, firstComputerMove, setupDuelComputer } from './duel-computer.js?v=2';
+import { setupDuelView } from './duel-view.js?v=6';
+import { advancedXiangqiLevels, computerLevels, computerSeat, firstComputerMove, setupDuelComputer } from './duel-computer.js?v=3';
 import { chooseCaroMove, chooseHorseMove, chooseCityAction } from './board-computer.js?v=5';
 import { cardGames, cardRules, shuffledDeck, computerCardMove } from './card-games.js';
 import { setupCardTableView } from './card-table-view.js';
@@ -92,6 +92,7 @@ const humanModeLink = document.querySelector('#duel-human-mode');
 const computerModeLink = document.querySelector('#duel-computer-mode');
 const levelSetting = document.querySelector('#duel-level-setting');
 const levelSelect = document.querySelector('#duel-ai-level');
+const xiangqiLevelOptions = levelSelect.querySelectorAll('[data-xiangqi-level]');
 const computerNoticeOutput = document.querySelector('#duel-ai-notice');
 const chessClock = document.querySelector('#chess-turn-clock');
 const chessClockValue = document.querySelector('#chess-clock-value');
@@ -137,6 +138,7 @@ let roomEnded = false;
 let roomTarget = '';
 let againstComputer = false;
 let computerLevel = 'medium';
+let xiangqiComputerLevel;
 let computerNotice = '';
 let boardComputerTimer;
 let boardComputerReadyAt = 0;
@@ -164,16 +166,21 @@ const gameCount = () => fixedSeats() || (againstComputer && !isCards()) ? 2 : Nu
 const sharedCardScreen = () => isCards() && !againstComputer && !connection && !roomTarget;
 const localMatchKey = () => againstComputer ? gameKey + '/may' : gameKey;
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{6}$/;
+const activeComputerLevel = () => gameKey === 'co-tuong' ? xiangqiComputerLevel ?? computerLevel : computerLevel;
 
 try {
     const saved = localStorage.getItem('hoi-ban-co.duel-ai-level');
     if (computerLevels.includes(saved)) computerLevel = saved;
+    const savedXiangqi = localStorage.getItem('hoi-ban-co.xiangqi-ai-level');
+    if (computerLevels.includes(savedXiangqi) || advancedXiangqiLevels.includes(savedXiangqi)) xiangqiComputerLevel = savedXiangqi;
 } catch { /* The difficulty still applies for this visit. */ }
-levelSelect.value = computerLevel;
 levelSelect.addEventListener('change', () => {
-    if (!againstComputer || !computerLevels.includes(levelSelect.value)) return;
-    computerLevel = levelSelect.value;
-    try { localStorage.setItem('hoi-ban-co.duel-ai-level', computerLevel); }
+    const level = levelSelect.value;
+    const xiangqi = gameKey === 'co-tuong';
+    if (!againstComputer || !(computerLevels.includes(level) || (xiangqi && advancedXiangqiLevels.includes(level)))) return;
+    if (xiangqi) xiangqiComputerLevel = level;
+    else computerLevel = level;
+    try { localStorage.setItem(xiangqi ? 'hoi-ban-co.xiangqi-ai-level' : 'hoi-ban-co.duel-ai-level', level); }
     catch { /* The difficulty still applies for this visit. */ }
     draw();
 });
@@ -483,6 +490,8 @@ function renderGameModes() {
     humanModeLink.setAttribute('aria-current', againstComputer ? 'false' : 'page');
     computerModeLink.setAttribute('aria-current', againstComputer ? 'page' : 'false');
     levelSetting.hidden = !againstComputer;
+    for (const option of xiangqiLevelOptions) option.hidden = option.disabled = gameKey !== 'co-tuong';
+    levelSelect.value = activeComputerLevel();
     computerNoticeOutput.textContent = computerNotice;
     computerNoticeOutput.hidden = !againstComputer || !computerNotice;
 }
@@ -644,7 +653,7 @@ function draw(feedback, snap = false) {
     renderGameModes();
     refreshChessClock();
     renderChessPauseControls();
-    computer.update(againstComputer && isDuel() && !chessIsPaused(game) ? game : null, computerLevel);
+    computer.update(againstComputer && isDuel() && !chessIsPaused(game) ? game : null, activeComputerLevel());
     updateBoardComputer();
     drawOnline();
     if (inputWasFocused) onlinePanel.querySelector('#room-code')?.focus({ preventScroll: true });

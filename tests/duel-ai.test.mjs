@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chessComputerPosition, newChess, playChess } from '../CaroXO/wwwroot/js/chess-game.js';
 import { chooseComputerMove } from '../CaroXO/wwwroot/js/duel-ai.js';
-import { newXiangqi, playXiangqi } from '../CaroXO/wwwroot/js/xiangqi-game.js';
+import { advancedXiangqiLevels, computerLevels } from '../CaroXO/wwwroot/js/duel-computer.js';
+import { createXiangqiSearch, newXiangqi, playXiangqi } from '../CaroXO/wwwroot/js/xiangqi-game.js';
 
-const levels = ['easy', 'medium', 'hard'];
 const square = name => (8 - Number(name[1])) * 8 + name.charCodeAt(0) - 97;
 const chessMove = (from, to) => ({ from: square(from), to: square(to) });
 const select = (game, level, random = () => .2) => chooseComputerMove({
@@ -14,7 +14,7 @@ const select = (game, level, random = () => .2) => chooseComputerMove({
 }, random);
 
 test('all computer levels return legal chess moves and preserve the live position during search', () => {
-    for (const level of levels) {
+    for (const level of computerLevels) {
         const game = newChess();
         assert.equal(playChess(game, chessMove('e2', 'e4')), true);
         const fen = game.engine.fen();
@@ -30,7 +30,7 @@ test('all computer levels return legal chess moves and preserve the live positio
 });
 
 test('all computer levels return legal Xiangqi moves and undo speculative history and captures', () => {
-    for (const level of levels) {
+    for (const level of [...computerLevels, ...advancedXiangqiLevels]) {
         const game = newXiangqi();
         assert.equal(playXiangqi(game, { from: 64, to: 67 }), true);
         const before = structuredClone(game);
@@ -46,6 +46,14 @@ test('hard search sees the rook reply to a superficially attractive chess captur
     const poisoned = chessMove('e4', 'e5');
     assert.deepEqual(select(newChess(fen), 'easy', () => 0), poisoned);
     assert.notDeepEqual(select(newChess(fen), 'hard'), poisoned);
+});
+
+test('Xiangqi capture search keeps legal cannon captures and excludes quiet moves', () => {
+    const game = newXiangqi('3k5/9/1r7/9/1p7/9/9/1C7/9/4K4');
+    const position = createXiangqiSearch(game);
+    assert.deepEqual(position.moves(true), [{ from: 64, to: 19, kind: 'c', captured: 'r' }]);
+    assert.deepEqual(position.moves(true), position.moves().filter(move => move.captured));
+    assert.equal(position.result(null, null), null);
 });
 
 test('both engines win in one move and return no move after the game ends', () => {

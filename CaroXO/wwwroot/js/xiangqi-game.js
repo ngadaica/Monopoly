@@ -61,19 +61,19 @@ function attacked(board, to, side) {
     return board.some((piece, from) => piece && piece.side !== side && reaches(board, from, to));
 }
 
-function safeMove(board, from, to) {
+function safeMove(board, from, to, king) {
     if (!reaches(board, from, to)) return false;
     const piece = board[from], target = board[to];
     board[to] = piece;
     board[from] = null;
-    const safe = !attacked(board, piece.kind === 'k' ? to : xiangqiKing(board, piece.side), piece.side);
+    const safe = !attacked(board, piece.kind === 'k' ? to : king ?? xiangqiKing(board, piece.side), piece.side);
     board[from] = piece;
     board[to] = target;
     return safe;
 }
 
-function legal(board, from, to) {
-    return board[to]?.kind !== 'k' && safeMove(board, from, to);
+function legal(board, from, to, king) {
+    return board[to]?.kind !== 'k' && safeMove(board, from, to, king);
 }
 
 function position(game) {
@@ -111,7 +111,10 @@ export function xiangqiMoves(game, from) {
 }
 
 function hasMove(game) {
-    return game.board.some((piece, from) => piece?.side === game.turn && xiangqiMoves(game, from).length > 0);
+    const { board, turn } = game;
+    const king = xiangqiKing(board, turn);
+    return board.some((piece, from) => piece?.side === turn &&
+        destinations[from][piece.kind].some(to => legal(board, from, to, king)));
 }
 
 function canRecapture(board, from, to, defender) {
@@ -214,10 +217,23 @@ export function createXiangqiSearch(game) {
         side: () => game.turn,
         checked: () => game.checked >= 0,
         pieces: () => game.board,
-        moves: () => game.board.flatMap((piece, from) => piece?.side === game.turn
-            ? xiangqiMoves(game, from).map(move => ({
-                ...move, kind: piece.kind, captured: game.board[move.to]?.kind
-            })) : []),
+        moves(capturesOnly = false) {
+            if (game.result) return [];
+            const { board, turn } = game;
+            const king = xiangqiKing(board, turn);
+            const moves = [];
+            for (let from = 0; from < board.length; from++) {
+                const piece = board[from];
+                if (piece?.side !== turn) continue;
+                for (const to of destinations[from][piece.kind]) {
+                    const target = board[to];
+                    if ((!capturesOnly || target) && legal(board, from, to, king)) {
+                        moves.push({ from, to, kind: piece.kind, captured: target?.kind });
+                    }
+                }
+            }
+            return moves;
+        },
         push: move => pushMove(game, move),
         pop({ from, to, target, quiet, checked, key, occurrences }) {
             game.board[from] = game.board[to];
@@ -229,7 +245,7 @@ export function createXiangqiSearch(game) {
             occurrences.pop();
             if (!occurrences.length) game.positions.delete(key);
         },
-        result: (last, moves) => !moves.length ? { winner: 1 - game.turn } :
+        result: (last, moves) => !(moves ? moves.length : hasMove(game)) ? { winner: 1 - game.turn } :
             last ? repeatedResult(game, last.occurrences) : game.result,
         choice: ({ from, to }) => ({ from, to })
     };

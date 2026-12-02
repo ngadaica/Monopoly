@@ -52,10 +52,22 @@ const cast = [
     { id: 'banker', coat: palette.plum, light: 0x75455e, legs: 0x552e43, hair: 0x443735, skin: 0xcf996f, width: 1.14 },
     { id: 'thief', coat: palette.indigo, light: 0x7776ad, legs: 0x4a3b58, hair: 0x302632, skin: 0xd59b7b, width: .86 },
     { id: 'mage', coat: palette.lavender, light: 0xb28cc2, legs: 0x574261, hair: 0x382924, skin: 0xb97b4c, width: 1.06 },
-    { id: 'arsonist', coat: palette.charcoal, light: 0x65606a, legs: 0x50464a, hair: 0x402b2b, skin: 0xd59672, width: .95 }
+    { id: 'arsonist', coat: palette.charcoal, light: 0x65606a, legs: 0x50464a, hair: 0x402b2b, skin: 0xd59672, width: .95 },
+    { id: 'ghost', coat: 0x382847, light: 0x685077, legs: 0x342d40, hair: 0x263e45, skin: 0xb8d9cb, width: 1 }
 ];
 
 function face(head, role) {
+    if (role.id === 'ghost') {
+        piece(head, 'head', role.skin, [0, .055, .035], [.76, .73, .66]);
+        for (const side of [-1, 1]) {
+            piece(head, 'gem', role.hair, [side * .131, .11, .324], [.195, .132, .106], [0, 0, -side * .17]);
+            piece(head, 'head', 0xa8ffdc, [side * .130, .112, .371], [.059, .067, .025]);
+            piece(head, 'gem', 0x7fa79e, [side * .238, -.022, .298], [.115, .055, .024], [0, 0, side * .42]);
+        }
+        piece(head, 'gem', 0x93bbaf, [0, .020, .344], [.116, .09, .103]);
+        piece(head, 'box', role.hair, [0, -.087, .326], [.112, .03, .027]);
+        return;
+    }
     const wide = ['tycoon', 'banker', 'mage'].includes(role.id);
     const cheek = wide ? .99 : .9;
     const { skin, hair } = role;
@@ -79,6 +91,16 @@ function face(head, role) {
 
 function headwear(head, role) {
     const { id, hair } = role;
+    if (id === 'ghost') {
+        piece(head, 'head', role.coat, [0, .225, -.192], [1.05, .98, .86], [.19, 0, .12]);
+        piece(head, 'gem', role.light, [-.105, .525, -.045], [.85, .59, .72], [.3, 0, -.32]);
+        piece(head, 'crystal', role.coat, [-.155, .626, -.19], [.59, .50, .62], [.27, 0, -.51]);
+        for (const side of [-1, 1]) {
+            piece(head, 'gem', role.light, [side * .359, .144, .084], [.28, .68, .44], [0, 0, side * .28]);
+            piece(head, 'box', 0x9a799d, [side * .272, .205, .298], [.036, .43, .036], [0, 0, -side * .39]);
+        }
+        return;
+    }
     piece(head, 'head', hair, [0, .27, -.065], [.94, .63, .79], [-.12, 0, -.07]);
     if (id !== 'architect' && id !== 'thief' && id !== 'mage') {
         const sweeps = id === 'tycoon' ? 5 : id === 'banker' ? 3 : 4;
@@ -141,12 +163,12 @@ function headwear(head, role) {
 
 function costume(body, role) {
     const { id, coat, light, width } = role;
-    const robe = ['tycoon', 'thief', 'mage'].includes(id);
+    const robe = ['tycoon', 'thief', 'mage', 'ghost'].includes(id);
     piece(body, robe ? 'skirt' : 'flare', coat, [0, .23, 0], [.69 * width, .64, .53]);
     piece(body, 'taper', light, [0, .395, .02], [.67 * width, .40, .54]);
     piece(body, 'head', role.skin, [0, .56, -.004], [.32, .27, .31]);
     const accent = { tycoon: palette.gold, architect: palette.cobalt, gambler: palette.cream,
-        banker: 0xdcaa9c, thief: 0x9d97c4, mage: 0xd7b7db, arsonist: palette.scarlet }[id];
+        banker: 0xdcaa9c, thief: 0x9d97c4, mage: 0xd7b7db, arsonist: palette.scarlet, ghost: 0x9a799d }[id];
     for (const side of [-1, 1]) {
         piece(body, 'box', accent, [side * .108, .364, .263], [.055, .33, .03], [0, 0, side * .48]);
     }
@@ -186,6 +208,13 @@ function costume(body, role) {
         for (const side of [-1, 1]) {
             piece(body, 'box', palette.leather, [side * .209, .283, .236], [.05, .33, .05], [0, 0, side * .12]);
         }
+    }
+    if (id === 'ghost') {
+        piece(body, 'skirt', coat, [0, -.066, -.083], [.79, .60, .60]);
+        piece(body, 'skirt', light, [0, .455, -.045], [.80, .21, .63]);
+        piece(body, 'crystal', 0x9ef4ca, [0, .423, .322], [.101, .136, .074]);
+        piece(body, 'gem', light, [-.284, -.184, -.202], [.27, .37, .24], [0, 0, -.33]);
+        piece(body, 'gem', coat, [.283, -.221, -.231], [.30, .39, .29], [0, 0, .38]);
     }
 }
 
@@ -238,6 +267,19 @@ function props(arm, role) {
             for (const y of [-.117, -.319]) piece(grip, 'tube', 0x52454a, [0, y, 0], [.266, .041, .266]);
             piece(grip, 'crystal', gold, [0, -.229, .134], [.118, .15, .043]);
             break;
+        case 'ghost': {
+            const lantern = group(grip, 'SpiritLantern', 0, -.214, .074);
+            piece(lantern, 'rim', 0x66615d, [0, .165, 0], [.21, .19, .096]);
+            piece(lantern, 'tube', 0x2d4846, [0, -.115, 0], [.28, .053, .28]);
+            piece(lantern, 'taper', 0x415953, [0, .101, 0], [.29, .065, .29]);
+            piece(lantern, 'crystal', 0x73eaad, [0, .006, 0], [.223, .184, .223]);
+            piece(lantern, 'crystal', 0xb5ffd8, [0, .032, .048], [.109, .145, .125], [0, 0, -.37]);
+            for (const x of [-.102, .102]) {
+                for (const z of [-.088, .088]) piece(lantern, 'box', 0x405b51, [x, -.009, z], [.023, .204, .023]);
+            }
+            piece(lantern, 'crystal', 0x8feebb, [.212, .125, .034], [.077, .135, .076], [.32, 0, -.31]);
+            break;
+        }
     }
 }
 
@@ -262,7 +304,8 @@ function makeCharacter(role) {
     const propArm = ['gambler', 'mage', 'tycoon'].includes(role.id) ? 1 : 0;
     props(arms[propArm], role);
     const restingArm = [0, 1].map(index => [-.11, 0, index ? .19 : -.19]);
-    restingArm[propArm][0] = { architect: -.81, gambler: -1.60, banker: -.96, mage: -.72 }[role.id] ?? -.08;
+    restingArm[propArm][0] = { architect: -.81, gambler: -1.60, banker: -.96, mage: -.72, ghost: -.68 }[role.id] ?? -.08;
+    if (role.id === 'ghost') restingArm[propArm][2] = -.41;
     if (role.id === 'tycoon') restingArm[0] = [-.49, -.2, -.36];
     if (role.id === 'gambler') restingArm[1][2] = .47;
     if (role.id === 'banker') restingArm[0][2] = .62;

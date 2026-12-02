@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three/three.module.min.js';
 import { RoomEnvironment } from '../lib/three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from '../lib/three/addons/utils/BufferGeometryUtils.js';
-import { cityTiles, cityLabels, groupColors } from './city.js?v=6';
+import { cityTiles, cityLabels, groupColors, cityHauntedTurns } from './city.js?v=6';
 import { cityMovement, cityPoint, citySideLength } from './city-layout.js?v=4';
 import { createCityModels, playerColors } from './city-3d-models.js?v=3';
 import { createCityEffects } from './city-effects.js?v=1';
@@ -60,14 +60,14 @@ function tileAtlas() {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
 
-    function paint(index, lot) {
+    function paint(index, lot, haunted) {
         const tile = cityTiles[index];
         const owner = lot?.owner;
         const mortgaged = lot?.mortgaged;
         const stripe = groupColors[tile.group] || specialColors[tile.kind];
         ctx.save();
         ctx.translate(index % atlasColumns * tileSize, Math.floor(index / atlasColumns) * tileSize);
-        ctx.fillStyle = mortgaged ? '#e6dfd1' : '#f8eed6';
+        ctx.fillStyle = haunted ? '#e4d7ed' : mortgaged ? '#e6dfd1' : '#f8eed6';
         ctx.fillRect(0, 0, 256, 256);
         if (!mortgaged && (tile.kind === 'chance' || tile.kind === 'post')) {
             ctx.fillStyle = stripe + '28';
@@ -98,13 +98,13 @@ function tileAtlas() {
         ctx.font = 'bold 25px "Segoe UI", sans-serif';
         ctx.fillStyle = '#405747';
         ctx.fillText(tile.price ? money.format(tile.price) : cityLabels[tile.kind], 128, 190, 232);
-        if (owner != null) {
-            ctx.fillStyle = '#' + playerColors[owner].toString(16).padStart(6, '0');
+        if (haunted || owner != null) {
+            ctx.fillStyle = haunted ? '#533967' : '#' + playerColors[owner].toString(16).padStart(6, '0');
             ctx.fillRect(9, 204, 238, 42);
             ctx.fillStyle = '#fff9e7';
             ctx.font = 'bold 21px "Segoe UI", sans-serif';
             const status = mortgaged ? ' · THẾ CHẤP' : lot.level === 5 ? ' · KHÁCH SẠN' : lot.level ? ' · ' + lot.level + ' NHÀ' : '';
-            ctx.fillText('NGƯỜI ' + (owner + 1) + status, 128, 232, 228);
+            ctx.fillText(haunted ? 'BỊ ÁM · CẤM XÂY' : 'NGƯỜI ' + (owner + 1) + status, 128, 232, 228);
         }
         ctx.restore();
         texture.needsUpdate = true;
@@ -738,7 +738,8 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
             highlight.position.copy(points[selected]).add(new THREE.Vector3(0, .017, 0));
             structures.forEach((current, index) => {
                 const lot = game.lots[index];
-                const key = lot?.owner == null ? 'vacant' : [lot.owner, lot.level, lot.mortgaged].join('/');
+                const haunted = cityHauntedTurns(game, index) > 0;
+                const key = [lot?.owner, lot?.level, lot?.mortgaged, haunted].join('/');
                 if (key === current.key) return;
                 const appeared = !fresh && lot?.owner != null &&
                     (!current.object || lot.level > current.level || lot.owner !== current.owner);
@@ -748,7 +749,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
                 current.key = key;
                 current.level = lot?.level;
                 current.owner = lot?.owner;
-                atlas.paint(index, lot);
+                atlas.paint(index, lot, haunted);
                 shadowsDirty = true;
                 if (lot?.owner == null) return;
                 const offset = index % citySideLength;

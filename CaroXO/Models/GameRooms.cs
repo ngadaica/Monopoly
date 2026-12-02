@@ -264,9 +264,9 @@ public sealed class GameRoom
 
     private void TickCity(DateTimeOffset now)
     {
-        if (_city?.Tick(now.ToUnixTimeMilliseconds()) != true) return;
+        if (_city?.Tick(now.ToUnixTimeMilliseconds(), out var hasMove) != true) return;
         _cityRevision++;
-        _cityHasMove = false;
+        _cityHasMove = hasMove;
         NotifyChange();
     }
 

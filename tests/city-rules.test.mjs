@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    applyCityMove, cityActiveSeat, cityRoomBridge, citySkillTargets, cityTiles, newCity, rollCity,
+    advanceCityPossession, advanceCityTurn, applyCityMove, cityActiveSeat, cityCoreActions, cityHauntedTurns, cityManagement,
+    cityPossessedSeat, cityRoomBridge, citySkillTargets, cityTiles, newCity, rollCity,
     leaveCityJail, settleCity, tradeCity, updateCityClock, cityNetWorth
 } from '../CaroXO/wwwroot/js/city.js';
 import { cityDecks, rogueCards } from '../CaroXO/wwwroot/js/city-cards.js';
-import { cityArsonist, cityCharacters, cityDraftDuration, cityDraftMinutes, cityDuration, cityStat, cityUpgrades, cityWorlds, draftOptions } from '../CaroXO/wwwroot/js/city-roguelite.js';
+import { cityArsonist, cityGhost, cityCharacters, cityDraftDuration, cityDraftMinutes, cityDuration, cityItems, cityStat, cityUpgrades, cityWorlds, draftOptions } from '../CaroXO/wwwroot/js/city-roguelite.js';
 import { chooseCityAction } from '../CaroXO/wwwroot/js/board-computer.js';
 
 function putFirst(game, kind, id) {
@@ -102,7 +103,7 @@ test('Roguelite drafts before the first roll with a private, 30-second offer and
     assert.equal(rogueCards.length, 24);
     assert.equal(cityUpgrades.length, 40);
     assert.equal(cityWorlds.length, 15);
-    assert.equal(cityCharacters.length, 7);
+    assert.equal(cityCharacters.length, 8);
     assert.equal(game.phase, 'upgrade');
     assert.equal(game.run.deadline, null);
     const draft = game.run.draft;
@@ -283,6 +284,10 @@ test('computer actions progress through complete Classic and Roguelite games', (
                 const now = action * 2500;
                 updateCityClock(game, now);
                 if (game.phase === 'over') break;
+                if (cityPossessedSeat(game) !== null) {
+                    if (now >= game.run.possessionAt) assert.ok(advanceCityPossession(game, now), 'Possession stalled at ' + game.phase);
+                    continue;
+                }
                 const seat = cityActiveSeat(game);
                 const choice = chooseCityAction(game, 'hard', game.tradeOffer);
                 assert.ok(choice, 'No action at ' + game.phase);
@@ -294,4 +299,88 @@ test('computer actions progress through complete Classic and Roguelite games', (
             if (mode) assert.equal(game.phase, 'over');
         }
     }
+});
+
+test('the ghost gathers spirit once per round and marks an opponent’s next turn', () => {
+    const game = startRun([0, cityGhost]);
+    const ghost = game.players[1];
+    ghost.position = 1;
+    assert.ok(applyCityMove(game, 'roll', {}, { dice: [1, 2] }, 0, 100));
+    assert.equal(ghost.run.spirit, 1);
+    game.players[0].position = 39;
+    game.phase = 'roll';
+    assert.ok(applyCityMove(game, 'roll', {}, { dice: [1, 3] }, 0, 200));
+    assert.equal(ghost.run.spirit, 1);
+    game.run.round++;
+    game.players[0].position = 39;
+    game.phase = 'roll';
+    assert.ok(applyCityMove(game, 'roll', {}, { dice: [1, 3] }, 0, 300));
+    assert.equal(ghost.run.spirit, 2);
+    game.phase = 'end';
+    advanceCityTurn(game);
+    assert.deepEqual(citySkillTargets(game, 0), [0]);
+    assert.ok(applyCityMove(game, 'skill', { value: 0 }, {}, 1, 400));
+    assert.equal(ghost.run.spirit, 0);
+    assert.equal(cityPossessedSeat(game), null);
+    assert.equal(game.players[0].run.possession.turn, game.players[0].run.turns + 1);
+});
+
+function startPossession(setup) {
+    const game = startRun([cityGhost, 1]);
+    game.players[0].run.spirit = 2;
+    setup(game);
+    assert.ok(applyCityMove(game, 'skill', { value: 1 }, {}, 0, 100));
+    assert.ok(applyCityMove(game, 'roll', {}, { dice: [1, 3] }, 0, 200));
+    assert.equal(game.phase, 'roll');
+    assert.equal(game.turn, 1);
+    assert.equal(cityPossessedSeat(game), 1);
+    assert.equal(applyCityMove(game, 'roll', {}, { dice: [1, 2] }, 1, 201), null);
+    assert.equal(advanceCityPossession(game, game.run.possessionAt - 1), null);
+    return game;
+}
+
+test('possession demolishes once, blocks construction for the next two owner turns and releases control', () => {
+    const game = startPossession(game => {
+        game.lots[1].owner = game.lots[3].owner = 1;
+        game.lots[3].level = 1;
+        game.players[1].run.upgrades = [cityUpgrades.findIndex(core => core.id === 'giay-phep-dac-cach')];
+    });
+    const now = game.run.possessionAt;
+    const state = cityRoomBridge('possess', JSON.stringify([game, { now }]));
+    const moved = JSON.parse(state);
+    assert.equal(moved.lastFeedback.focus, 3);
+    assert.equal(moved.lots[3].level, 0);
+    assert.equal(moved.players[1].run.possession.sabotaged, true);
+    assert.equal(cityHauntedTurns(moved, 3), 2);
+    assert.ok(!cityCoreActions(moved, 3).some(({ id }) => id === 'giay-phep-dac-cach'));
+    assert.equal(cityManagement(moved, 3).build, 0);
+    for (const remaining of [2, 1, 0]) {
+        moved.phase = 'end';
+        advanceCityTurn(moved);
+        assert.equal(moved.players[1].run.possession, undefined);
+        moved.phase = 'end';
+        advanceCityTurn(moved);
+        assert.equal(cityHauntedTurns(moved, 3), remaining);
+    }
+    assert.ok(cityManagement(moved, 3).build > 0);
+});
+
+test('the possessed bot can spend an item or send a trade that the ghost must accept', () => {
+    const itemGame = startPossession(game => {
+        game.players[1].run.items = [cityItems.findIndex(({ id }) => id === 'policy')];
+    });
+    assert.ok(advanceCityPossession(itemGame, itemGame.run.possessionAt));
+    assert.equal(itemGame.players[1].run.items.length, 0);
+    assert.equal(itemGame.players[1].run.policy, true);
+    assert.equal(itemGame.tradeOffer, null);
+
+    const tradeGame = startPossession(() => {});
+    assert.ok(advanceCityPossession(tradeGame, tradeGame.run.possessionAt));
+    assert.equal(tradeGame.tradeOffer.partner, 0);
+    assert.equal(cityPossessedSeat(tradeGame), null);
+    assert.equal(tradeGame.run.possessionAt, undefined);
+    const cash = tradeGame.players[0].cash;
+    assert.ok(applyCityMove(tradeGame, 'trade-answer', { value: 1 }, {}, 0, 10000));
+    assert.equal(tradeGame.players[0].cash, cash + 80);
+    assert.equal(cityPossessedSeat(tradeGame), 1);
 });

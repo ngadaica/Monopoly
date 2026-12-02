@@ -2,11 +2,11 @@ import { caroSize } from './caro.js?v=2';
 import { teamNames, horseTrack, homeTracks, bases, safeHorse, horseIndex, horseFinish, legalHorses } from './horse.js?v=3';
 import {
     cityTiles, cityLabels, cityRent, cityManagement, tradableCity, cityPurchasePrice,
-    cityActiveSeat, citySkillTargets, cityCanUseItem, cityShopPrice, cityUnderdog,
+    cityActiveSeat, cityPossessedSeat, cityHauntedTurns, citySkillTargets, cityCanUseItem, cityShopPrice, cityUnderdog,
     cityCoreActions, cityCoreProgress, coreCanShop, hasCityCore
 } from './city.js?v=6';
 import {
-    cityCharacters, cityItems, cityMissions, cityUpgrades,
+    cityCharacters, cityGhost, cityItems, cityMissions, cityUpgrades,
     cityTraits
 } from './city-roguelite.js';
 import { cityIcon, cityArt, cityPlayerPieces } from './city-icons.js?v=2';
@@ -191,7 +191,9 @@ function cityActions(game, allowed, tradeOffer, againstComputer, viewer, showSec
             make('jail', 'Nộp 50 để ra trại', { value: 0, light: true, disabled: player.cash < 50 }) +
             (player.passes ? make('jail', 'Dùng thẻ ra trại', { value: 1, light: true }) : '') : '') + trade +
             citySkillTargets(game, selected).map(value => make('skill',
-                player.run.character === 4 ? 'Trộm tiền · ' + cityPlayerName(value, againstComputer) : cityCharacters[player.run.character].skill,
+                player.run.character === 4 ? 'Trộm tiền · ' + cityPlayerName(value, againstComputer) :
+                    player.run.character === cityGhost ? 'Nhập hồn · ' + cityPlayerName(value, againstComputer) + ' · 2 linh khí' :
+                        cityCharacters[player.run.character].skill,
                 { value, light: true })).join('');
         case 'buy': return make('buy', 'Mua · ' + number(cityPurchasePrice(game, player.position)), { icon: cityTiles[player.position].kind, disabled: player.cash < cityPurchasePrice(game, player.position) }) +
             make('auction', 'Đưa ra đấu giá', { light: true }) + trade;
@@ -229,9 +231,11 @@ function cityDetails(game, index, allowed) {
     const owner = lot?.owner == null ? '' : '<p class="city-detail-owner">' +
         cityOwnerIcon(lot.owner) + '<span>Chủ sở hữu · Người chơi ' + (lot.owner + 1) + '</span></p>';
     const trait = cityTraits[lot?.trait];
+    const haunted = cityHauntedTurns(game, index);
     const canAddTrait = game.run && game.phase === 'roll' && lot?.owner === game.turn && item.kind === 'land' && !lot.mortgaged && !trait;
     return '<section class="tile-details"><h3 tabindex="-1">' + tileIcon + item.name + '</h3>' + owner + '<p>' + detail + '</p>' +
         (trait ? '<p>' + trait.name + ' · ' + trait.detail + '</p>' : '') +
+        (haunted ? '<p class="city-haunt-notice">Đất bị ám · Cấm xây, còn ' + haunted + ' lượt.</p>' : '') +
         Object.entries(options).filter(([, price]) => price > 0).map(([key, price]) =>
             action('manage', labels[key] + ' · ' + number(price), { value: key, icon: icons[key], light: true, disabled: !allowed })).join('') +
         (canAddTrait ? '<div class="city-trait-actions">' + cityTraits.map((entry, value) => action('trait',
@@ -288,6 +292,7 @@ function cityRunInfo(game, viewer, selected, allowed, showSecrets, againstComput
         (run.stage ? '<p>Áp lực cấp ' + run.stage + ' · tiền thuê ×' + [1, 1.15, 1.35, 1.55][run.stage] + ' · thuế +' + run.stage * 25 + '</p>' : '') +
         (character ? '<p><b>' + character.name + '</b> · ' + character.passive + '<br>' +
             (player.cooldown ? 'Hồi kỹ năng sau ' + player.cooldown + ' lượt.' : character.skill + '.') + '</p>' : '') +
+        (player.character === cityGhost ? '<p class="city-haunt-notice">Linh khí · ' + (player.spirit ?? 0) + '/3</p>' : '') +
         (player.loan ? '<p>Khoản vay ' + number(player.loan.amount) + ' · đến hạn sau ' + (player.loan.due - player.turns) + ' lượt.</p>' : '') +
         (player.insurance ? '<p>Bảo hiểm tiền thuê đang bật.</p>' : '') +
         (player.policy ? '<p>Bảo hiểm phá sản đang bật.</p>' : '') +
@@ -305,9 +310,11 @@ export function renderCity(game, selected, allowed, assetSeat, againstComputer, 
     frame.setAttribute('aria-label', 'Bàn cờ tỷ phú Phố Việt');
     const finished = game.phase === 'over';
     const seat = cityActiveSeat(game);
+    const possessed = cityPossessedSeat(game);
     const phasePrompt = { character: 'Chọn nhân vật để bắt đầu.', mission: 'Chọn một nhiệm vụ bí mật.',
         upgrade: 'Chọn một lõi để tiếp tục.', 'core-choice': 'Chọn cách dùng lõi.', roll: 'Tung hai xúc xắc để đi.' };
     renderStatus(cityPlayerName(finished ? game.winner : seat, againstComputer) + (finished ? ' thắng' : ''),
+        possessed !== null ? 'Máy đang điều khiển lượt này thay Hồn Ma Khu Phố.' :
         tradeOffer ? (allowed ? 'Xem hai bên chuyển gì trước khi trả lời.' : 'Đang chờ người nhận trả lời đề nghị.') :
             game.message || (allowed ? phasePrompt[game.phase] ?? '' : againstComputer ? 'Máy đang chơi.' : 'Đang chờ người chơi còn lại.'), finished);
     const holdings = game.players.map(() => ({ count: 0, mortgaged: 0 }));
@@ -322,7 +329,10 @@ export function renderCity(game, selected, allowed, assetSeat, againstComputer, 
         return '<div class="player-row city-player-row team-' + i + (seat === i ? ' active' : '') + '">' +
             '<span class="city-seat-marker" aria-hidden="true">' + (i + 1) + '</span>' +
             '<div><b>' + cityPlayerName(i, againstComputer) + '</b><small>' + properties +
-            (cityCharacters[player.run?.character] ? ' · ' + cityCharacters[player.run.character].name : '') + '</small></div>' +
+            (cityCharacters[player.run?.character] ? ' · ' + cityCharacters[player.run.character].name : '') +
+            (player.run?.possession && !finished ? ' · <span class="city-haunt-notice">' +
+                (game.turn === i && player.run.turns >= player.run.possession.turn ? 'Đang bị nhập' : 'Sắp bị nhập') + '</span>' : '') +
+            '</small></div>' +
             '<strong>' + (player.out ? 'Phá sản' : number(player.cash)) + '</strong></div>';
     }).join('') + '</div>' + cityRunInfo(game, assetSeat, selected, allowed, showSecrets, !sharedScreen);
     const coreActions = allowed ? cityCoreActions(game, selected).filter(choice => showSecrets || choice.id !== 'dieu-tra-khu-pho') : [];

@@ -33,6 +33,16 @@ internal sealed class CityTable
 
     public long? NextClockChange()
     {
+        var deadline = NextDeadline();
+        var possession = NextPossession();
+        return deadline is long due && possession is long action ? Math.Min(due, action) : deadline ?? possession;
+    }
+
+    private long? NextPossession() =>
+        _roguelite && _state.GetProperty("run").TryGetProperty("possessionAt", out var at) ? at.GetInt64() : null;
+
+    private long? NextDeadline()
+    {
         if (!_roguelite || _state.GetProperty("phase").GetString() == "over") return null;
         var run = _state.GetProperty("run");
         var draft = run.GetProperty("draft");
@@ -61,13 +71,21 @@ internal sealed class CityTable
         return true;
     }
 
-    public bool Tick(long now)
+    public bool Tick(long now, out bool hasMove)
     {
-        if (NextClockChange() is not long wake || now < wake) return false;
-        var next = Read("clock", _state, new { now });
-        if (next is null) return false;
-        Update(next.Value);
-        return true;
+        hasMove = false;
+        var changed = false;
+        if (NextDeadline() is long deadline && deadline <= now && Read("clock", _state, new { now }) is JsonElement clock)
+        {
+            Update(clock);
+            changed = true;
+        }
+        if (NextPossession() is long possession && possession <= now && Read("possess", _state, new { now }) is JsonElement move)
+        {
+            Update(move);
+            hasMove = true;
+        }
+        return changed || hasMove;
     }
 
     public JsonElement? View(int seat) => _views[seat] ??= Read("view", _state, new { seat });

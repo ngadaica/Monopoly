@@ -1,7 +1,7 @@
 import { newCaro, playCaro, undoCaro, caroSize } from './caro.js?v=2';
 import { newHorse, rollHorse, moveHorse, teamNames } from './horse.js?v=3';
 import {
-    newCity, cityActiveSeat, applyCityMove, updateCityClock, validTrade, cityTiles, cityCanRollCore
+    newCity, cityActiveSeat, cityPossessedSeat, advanceCityPossession, applyCityMove, updateCityClock, validTrade, cityTiles, cityCanRollCore
 } from './city.js?v=6';
 import { setupCityCoreDialog } from './city-core-view.js';
 import { setupCityCharacterPicker } from './city-character-picker.js';
@@ -284,7 +284,7 @@ function canAnswerChessDraw() {
 }
 
 function controlsAllowed() {
-    if (isCity() && game.run?.draft) return false;
+    if (isCity() && (game.run?.draft || cityPossessedSeat(game) !== null)) return false;
     if (isChess() && (game.result || chessIsPaused(game) || chessSecondsLeft(game, chessNow()) === 0)) return false;
     if (isCards()) {
         if (connection) return Boolean(connection.cardView && roomCanSend() && connection.member.seat === activeSeat());
@@ -426,6 +426,7 @@ function stopComputer() {
 
 function boardComputerTurn() {
     if (againstComputer && isCity() && game.run?.draft) return Boolean(game.run.draft.offers[computerSeat]);
+    if (isCity() && cityPossessedSeat(game) !== null) return false;
     return againstComputer && !isDuel() && !game.result && game.phase !== 'over' &&
         (isCards() ? activeSeat() !== 0 : activeSeat() === computerSeat);
 }
@@ -697,12 +698,23 @@ function refreshCityClock() {
         draw();
         return;
     }
+    if (!connection && !roomTarget) {
+        const feedback = advanceCityPossession(game, now);
+        if (feedback) {
+            if (feedback.position != null) selected = feedback.position;
+            draw(feedback);
+            displayMoveFeedback(feedback);
+            return;
+        }
+    }
     cityCoreDialog.tick(now);
     if (clock) {
         const seconds = Math.max(0, Math.ceil((game.run.deadline - now) / 1000));
         clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
     }
-    cityClockTimer = setTimeout(refreshCityClock, game.run.draft ? 125 : 500);
+    const wait = game.run.draft ? 125 : 500;
+    cityClockTimer = setTimeout(refreshCityClock, !connection && game.run.possessionAt != null
+        ? Math.max(0, Math.min(wait, game.run.possessionAt - now)) : wait);
 }
 
 function connect(member) {

@@ -52,8 +52,11 @@ export const cityCharacters = [
     { name: 'Chủ ngân hàng', passive: 'Nhận thêm 50 khi qua Khởi hành.', stat: 'start', amount: 50, skill: 'Vay 300, trả 330 sau 5 lượt', cooldown: 8 },
     { name: 'Siêu trộm', passive: 'Giảm 10% tiền thuê phải trả.', stat: 'guard', amount: 10, skill: 'Lấy tối đa 100 từ đối thủ đã chọn', cooldown: 7 },
     { name: 'Pháp sư', passive: 'Nhận 25 mỗi lần rút Cơ hội.', stat: 'chance', amount: 25, skill: 'Dịch chuyển đến ô đã chọn trong 6 ô phía trước', cooldown: 6 },
-    { name: 'Kẻ Phóng Hỏa', passive: 'Thu gom phế liệu · Nhận 50 tiền từ ngân hàng mỗi khi có người dùng thành công kỹ năng đặc biệt, kể cả bạn.', stat: 'scrap', amount: 50, skill: 'Hạ 1 cấp công trình trên đất đối thủ đang chọn', cooldown: 8 }
+    { name: 'Kẻ Phóng Hỏa', passive: 'Thu gom phế liệu · Nhận 50 tiền từ ngân hàng mỗi khi có người dùng thành công kỹ năng đặc biệt, kể cả bạn.', stat: 'scrap', amount: 50, skill: 'Hạ 1 cấp công trình trên đất đối thủ đang chọn', cooldown: 8 },
+    { name: 'Hồn Ma Khu Phố', passive: 'Hút linh khí · Nhận 1 linh khí khi đối thủ đi qua hoặc dừng tại ô bạn đứng, tối đa 1 mỗi vòng và tích tối đa 3.', skill: 'Nhập hồn · Tốn 2 linh khí để máy điều khiển lượt kế tiếp của đối thủ. Đất bị máy dỡ công trình sẽ cấm xây trong 2 lượt tiếp theo', cooldown: 5 }
 ];
+
+export const cityGhost = 7;
 
 export const cityWorlds = [
     { name: 'Lễ hội xây dựng', detail: 'Giảm 30% giá xây.', build: 30 },

@@ -357,7 +357,7 @@ export function coreMissionBonus(player) {
 
 function canMoveHouse(game, from, to, api) {
     const source = game.lots[from], dest = game.lots[to], group = api.tiles[from]?.group;
-    if (from === to || group == null || api.tiles[to]?.group !== group || source?.owner !== game.turn || dest?.owner !== game.turn ||
+    if (from === to || group == null || api.tiles[to]?.group !== group || source?.owner !== game.turn || dest?.owner !== game.turn || api.haunted(game, to) ||
         source.level < 1 || source.level > 4 || dest.level >= 4) return false;
     const indices = api.groupIndices(from);
     if (!indices.every(index => game.lots[index].owner === game.turn && !game.lots[index].mortgaged)) return false;
@@ -455,7 +455,7 @@ export function coreChoices(game, selected, api) {
                 if (state.exchangeLot !== selected && canSupplyExchangeLot(game, selected, api))
                     offer('chon-lo-de-doi', 'Chọn ' + at.name + ' để đem đổi', selected);
             }
-            if (ready(buildingPermit) && canSupplyExchangeLot(game, selected, api))
+            if (ready(buildingPermit) && canSupplyExchangeLot(game, selected, api) && !api.haunted(game, selected))
                 offer(buildingPermit, 'Xây miễn phí một nhà tại ' + at.name, selected);
             if (ready(missingLot) && lot.owner === null && player.cash >= at.price &&
                 api.groupIndices(selected).every(index => index === selected || game.lots[index].owner === game.turn))
@@ -583,7 +583,8 @@ export function applyCityCoreAction(game, id, value, api) {
     switch (id) {
         case 'chon-lo-de-doi': state.exchangeLot = value; break;
         case lotExchange:
-            game.lots[state.exchangeLot] = { owner: null, level: 0, mortgaged: false };
+            Object.assign(game.lots[state.exchangeLot], { owner: null, level: 0, mortgaged: false });
+            delete game.lots[state.exchangeLot].trait;
             lot.owner = game.turn;
             delete state.exchangeLot;
             take(player, id);

@@ -180,7 +180,15 @@
             <p id="duel-ai-notice" class="duel-ai-notice" role="status" hidden></p>
         </div>
         <div id="online-panel" class="online-panel" data-endpoint="@Url.Content("~/rooms")" data-pool-url="@Url.Action("Pool", "Home")"></div>
-        <div class="play-grid">
+        <form id="city-character-picker" class="city-character-picker" aria-labelledby="city-character-heading" hidden>
+            <header>
+                <h2 id="city-character-heading" tabindex="-1">Chọn nhân vật</h2>
+                <p role="status"></p>
+            </header>
+            <fieldset class="city-character-cards" aria-label="Nhân vật Roguelite"></fieldset>
+            <button class="button" type="submit" disabled>Xác nhận nhân vật</button>
+        </form>
+        <div class="play-grid" id="play-grid">
             <div class="board-frame" id="board-frame">
                 <div id="city-view-tools" class="city-view-tools" hidden>
                     <label>Chọn ô <select class="city-tile-picker"></select></label>

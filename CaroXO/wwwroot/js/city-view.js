@@ -1,7 +1,8 @@
 import { cityTiles, groupColors } from './city.js?v=6';
 import { cityMovement, cityPoint } from './city-layout.js?v=4';
 import { createCityAudio } from './city-audio.js?v=1';
-import { cityWorlds } from './city-roguelite.js';
+import { cityCharacters, cityWorlds } from './city-roguelite.js';
+import { cityPortraitStyle } from './city-character-art.js';
 
 export function setupCityView(selectTile) {
     const toolbar = document.querySelector('#city-view-tools');
@@ -105,10 +106,18 @@ export function setupCityView(selectTile) {
         cells.forEach(({ button, tokens }, index) => {
             const lot = gameState.lots[index];
             const pawns = flatPawns.flatMap((pawn, seat) => pawn.position === index ? [seat] : []);
+            const names = pawns.map(seat => {
+                const character = cityCharacters[gameState.players[seat].run?.character];
+                return (seat + 1) + (character ? ' (' + character.name + ')' : '');
+            });
             const label = cityTiles[index].name + (lot?.owner == null ? '' : ', chủ nhà ' + (lot.owner + 1)) +
-                (pawns.length ? ', quân ' + pawns.map(seat => seat + 1).join(', ') : '');
+                (names.length ? ', quân ' + names.join(', ') : '');
             if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
-            const pieces = pawns.map(seat => '<span class="team-' + seat + '">' + (seat + 1) + '</span>').join('');
+            const pieces = pawns.map(seat => {
+                const style = cityPortraitStyle(gameState.players[seat].run?.character);
+                return style ? '<span class="team-' + seat + ' city-flat-character city-character-portrait" style="' + style + '"></span>' :
+                    '<span class="team-' + seat + '">' + (seat + 1) + '</span>';
+            }).join('');
             if (tokens.innerHTML !== pieces) tokens.innerHTML = pieces;
         });
     }
@@ -242,6 +251,7 @@ export function setupCityView(selectTile) {
         }
         flatView.hidden = !showFlat;
         stage.hidden = showFlat;
+        scene?.setVisible(!showFlat);
         let end;
         if (showFlat) {
             end = updateFlatPawns(feedback, snap);

@@ -166,8 +166,7 @@ function cityActions(game, allowed, tradeOffer, againstComputer, viewer, showSec
     const trade = ['roll', 'buy', 'end', 'debt'].includes(game.phase) ? make('trade', 'Đề nghị giao dịch', { light: true }) : '';
     const options = (title, content) => '<section class="city-run-choices"><h3>' + title + '</h3><div>' + content + '</div></section>';
     switch (game.phase) {
-        case 'character': return options('Chọn nhân vật', cityCharacters.map((entry, value) =>
-            make('character', choiceLabel(entry.name, entry.passive + ' ' + entry.skill + ' · hồi ' + entry.cooldown + ' lượt'), { value, light: true })).join(''));
+        case 'character': return '';
         case 'mission':
             if (!allowed) return '<p>Đang chờ người chơi chọn nhiệm vụ.</p>';
             if (!showSecrets) return make('city-reveal', 'Xem nhiệm vụ của bạn');

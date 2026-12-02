@@ -942,3 +942,78 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
 .chess-pause-controls .button { min-height: 34px; padding: 5px 10px; font-size: 13px; }
 .chess-turn-clock strong { font-size: 23px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .chess-turn-clock.low { color: #882f26; border-color: #d29b84; background: #fff0e3; }
+
+.city-character-picker {
+    margin-block: 18px 24px;
+    padding: clamp(14px, 2.5vw, 30px);
+    border: 1px solid #d9c9ac;
+    border-radius: 14px;
+    background: #fbf6e9;
+}
+.city-character-picker header { margin-block-end: 14px; }
+.city-character-picker h2 { margin: 0 0 4px; color: #23483b; }
+.city-character-picker h2:focus { outline: none; }
+.city-character-picker header p { margin: 0; color: #5a4b40; }
+.city-character-cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(8px, 1.4vw, 16px);
+    min-inline-size: 0;
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+}
+.city-character-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    padding: 8px 8px 12px;
+    border: 1px solid #d8c5a6;
+    border-radius: 10px;
+    background: #fffcf5;
+    color: #43372e;
+    font-size: .83rem;
+    line-height: 1.3;
+    cursor: pointer;
+}
+.city-character-card strong { color: #244437; font-size: 1rem; }
+.city-character-skill { color: #6f4230; }
+.city-character-card input { position: absolute; z-index: 1; top: 12px; right: 12px; accent-color: #276853; }
+.city-character-card:has(:checked) {
+    border-color: #276853;
+    box-shadow: 0 0 0 2px #276853;
+    background: #f2f6ea;
+}
+.city-character-card:has(:focus-visible) { outline: 3px solid #8b581b; outline-offset: 4px; }
+.city-character-cards:disabled .city-character-card { cursor: default; }
+.city-character-portrait {
+    background: #efcfaa url('../assets/city-characters/roster.png') no-repeat var(--portrait-x) var(--portrait-y);
+    background-size: 438.86% 292.57%;
+}
+.city-character-card .city-character-portrait {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 6px;
+}
+.city-flat-tokens > .city-flat-character {
+    box-sizing: border-box;
+    width: clamp(11px, 2vw, 21px);
+    height: auto;
+    aspect-ratio: 1;
+    border: 2px solid var(--piece);
+    background-color: #efcfaa;
+    background-image: url('../assets/city-characters/roster.png');
+    background-position: var(--portrait-x) var(--portrait-y);
+    background-repeat: no-repeat;
+    background-size: 438.86% 292.57%;
+}
+.play-grid.city-preparing { grid-template-columns: minmax(0, 1fr); }
+.city-preparing .game-panel { width: min(100%, 670px); }
+.city-preparing :is(#board-frame, #game-info, #game-extra, #game-stickers, [data-action="city-assets"]) { display: none; }
+
+@media (max-width: 640px) {
+    .city-character-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

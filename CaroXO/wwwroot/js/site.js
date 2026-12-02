@@ -4,6 +4,7 @@ import {
     newCity, cityActiveSeat, applyCityMove, updateCityClock, validTrade, cityTiles, cityCanRollCore
 } from './city.js?v=6';
 import { setupCityCoreDialog } from './city-core-view.js';
+import { setupCityCharacterPicker } from './city-character-picker.js';
 import { cityArt } from './city-icons.js?v=2';
 import { setupStickers } from './stickers.js?v=3';
 import { setupCityView } from './city-view.js?v=10';
@@ -82,6 +83,8 @@ const lobby = document.querySelector('#lobby');
 const play = document.querySelector('#play');
 const title = document.querySelector('#game-title');
 const board = document.querySelector('#board');
+const playGrid = document.querySelector('#play-grid');
+const cityCharacterPicker = setupCityCharacterPicker(value => dispatch('character', { value }));
 const cityView = setupCityView(selectCityTile);
 const cityCoreDialog = setupCityCoreDialog(submitCityCore);
 const duelView = setupDuelView(board, dispatch);
@@ -241,6 +244,7 @@ function displayMoveFeedback(feedback) {
 }
 
 function resetGame(count, carryWinner = false) {
+    cityCharacterPicker.update();
     hideCityEvent();
     hideDiceRoll();
     stopComputer();
@@ -618,6 +622,22 @@ function draw(feedback, snap = false) {
     const focused = document.activeElement;
     const focusAction = focused.closest('#board, #game-panel, #online-panel') && focused.dataset.action;
     const focusValue = focused.dataset.value;
+    const characterPhase = isRoguelite() && game.phase === 'character';
+    const missionPhase = isRoguelite() && game.phase === 'mission';
+    const preparingCity = characterPhase || missionPhase;
+    const enteringMission = missionPhase && playGrid.hidden;
+    if (preparingCity && !playGrid.classList.contains('city-preparing')) cityView.reset();
+    playGrid.classList.toggle('city-preparing', preparingCity);
+    playGrid.hidden = characterPhase;
+    if (characterPhase) {
+        const seat = cityActiveSeat(game);
+        const waitingForRoom = roomTarget && (!connection || !connection.city?.state ||
+            connection.players < connection.member.capacity);
+        const label = againstComputer ? seat === 0 ? 'Bạn' : 'Máy' : seatName(seat);
+        const message = waitingForRoom ? 'Đang chờ đủ người vào phòng.' :
+            allowed ? label + ' · Chọn một nhân vật để xác nhận.' : 'Đang chờ ' + label + ' chọn nhân vật.';
+        cityCharacterPicker.update({ open: true, turn: seat, message, allowed: allowed && !waitingForRoom });
+    } else cityCharacterPicker.update();
     settings.hidden = fixedSeats() || (againstComputer && !isCards()) || Boolean(connection || roomTarget);
     restart.disabled = connection ? roomEnded || connection.member.seat !== 0 || connection.pending ||
         !connection.connected || connection.players < connection.member.capacity : Boolean(roomTarget);
@@ -639,8 +659,11 @@ function draw(feedback, snap = false) {
         const sharedScreen = !connection && !againstComputer;
         if (sharedScreen && citySecretsSeat !== viewer) citySecretsSeat = null;
         renderCity(game, selected, allowed, viewer, againstComputer, !sharedScreen || citySecretsSeat === viewer, sharedScreen);
-        cityView.update(game, selected, feedback, snap || snapCity);
-        snapCity = false;
+        if (enteringMission) document.querySelector('#game-actions button:enabled')?.focus({ preventScroll: true });
+        if (!preparingCity) {
+            cityView.update(game, selected, feedback, snap || snapCity);
+            snapCity = false;
+        }
         if (tradeDialog.open) refreshAssetList?.(game);
         const draft = game.run?.draft;
         const seat = coreViewer();
@@ -707,7 +730,10 @@ function connect(member) {
                 cityMatchRevision = snapshot.matchRevision;
                 if (feedback?.position != null) selected = feedback.position;
                 if (snap) {
-                    if (snapshot.matchRevision === room.revision) selected = 0;
+                    if (snapshot.matchRevision === room.revision) {
+                        selected = 0;
+                        cityCharacterPicker.update();
+                    }
                     hideDiceRoll();
                     hideCityEvent();
                 }
@@ -817,6 +843,9 @@ function showRoute() {
     clearTimeout(chessClockTimer);
     clearTimeout(cityClockTimer);
     cityCoreDialog.update();
+    cityCharacterPicker.update();
+    playGrid.hidden = false;
+    playGrid.classList.remove('city-preparing');
     chessClock.hidden = true;
     stopComputer();
     againstComputer = false;
@@ -875,7 +904,7 @@ function showRoute() {
         }
     }
     window.scrollTo(0, 0);
-    title.focus({ preventScroll: true });
+    if (document.querySelector('#city-character-picker').hidden) title.focus({ preventScroll: true });
 }
 
 function selectCityTile(index) {

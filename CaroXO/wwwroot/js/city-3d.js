@@ -5,6 +5,7 @@ import { cityTiles, cityLabels, groupColors } from './city.js?v=6';
 import { cityMovement, cityPoint, citySideLength } from './city-layout.js?v=4';
 import { createCityModels, playerColors } from './city-3d-models.js?v=3';
 import { createCityEffects } from './city-effects.js?v=1';
+import { createCityCharacterModels } from './city-character-models.js';
 
 const spacing = 1.34;
 const surface = .48;
@@ -194,17 +195,21 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
     scene.add(sky, sun, fill);
 
     let frame = 0;
+    let idleTimer;
     let disposed = false;
+    let visible = true;
     let shadowsDirty = true;
     let environment;
     function queueFrame() {
-        if (!disposed && !frame) frame = requestAnimationFrame(render);
+        clearTimeout(idleTimer);
+        if (!disposed && visible && !frame) frame = requestAnimationFrame(render);
     }
     function refreshShadows() {
         shadowsDirty = true;
         queueFrame();
     }
     const world = createCityModels(refreshShadows);
+    const characterModels = createCityCharacterModels(refreshShadows);
     const platform = new THREE.Group();
     scene.add(platform);
     world.slab(platform, 0x1e3831, boardWidth + .78, .50, boardWidth + .78, -.23, .19);
@@ -237,10 +242,12 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
     scene.add(highlight);
     const structures = points.map(() => ({ key: '', object: null, entrance: null }));
     const pawns = playerColors.map((_, seat) => {
-        const object = world.pawn(seat);
+        const object = new THREE.Group();
+        const fallback = world.pawn(seat);
+        object.add(fallback);
         object.visible = false;
         scene.add(object);
-        return { object, position: null, animations: [] };
+        return { object, fallback, character: null, actor: null, heading: .35, position: null, animations: [] };
     });
     const offsets = [[-.45, -.33], [-.15, -.33], [.15, -.33], [.45, -.33]];
     function destination(index, seat) {
@@ -252,6 +259,8 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
     turnRing.visible = false;
     scene.add(turnRing);
     let activeSeat = null;
+    let winner = null;
+    let celebrateAt = Infinity;
 
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const focus = new THREE.Vector3();
@@ -295,29 +304,41 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
         lastRender = now;
         let moving = false;
         let animated = false;
-        pawns.forEach(({ object, animations }, seat) => {
-            if (!animations.length) return;
+        let idling = false;
+        pawns.forEach((pawn, seat) => {
+            const { object, animations, actor } = pawn;
+            if (!object.visible) return;
             while (animations.length && now >= animations[0].end) {
                 const finished = animations.shift();
                 object.position.copy(destination(finished.route.at(-1).index, seat));
                 shadowsDirty = true;
             }
             const [animation] = animations;
-            if (!animation) {
-                if (moveFocus === seat) {
+            if (!animation || now < animation.start) {
+                const celebrating = !reducedMotion.matches && winner === seat && now >= celebrateAt && now < celebrateAt + 1180;
+                const playing = !reducedMotion.matches && (seat === activeSeat || celebrating);
+                if (actor?.update(celebrating ? 'Celebrate' : 'Idle', dt / 1000, !playing)) shadowsDirty = true;
+                animated ||= Boolean(animation || actor && celebrating);
+                idling ||= Boolean(actor && playing && !celebrating);
+                if (!animation && moveFocus === seat) {
                     moveFocus = null;
                     eventFocus ??= { point: object.position.clone(), until: now + 620, zoom: 1.24 };
                 }
                 return;
             }
-            if (now < animation.start) { animated = true; return; }
             const time = now - animation.start;
             const step = Math.min(Math.floor(time / animation.stepTime), animation.route.length - 1);
             const t = THREE.MathUtils.clamp(time / animation.stepTime - step, 0, 1);
             const from = step === 0 ? animation.origin : destination(animation.route[step - 1].index, seat);
             const to = destination(animation.route[step].index, seat);
             object.position.lerpVectors(from, to, t);
-            object.position.y += Math.sin(t * Math.PI) * animation.route[step].hop;
+            const hop = actor ? .57 : 1;
+            object.position.y += Math.sin(t * Math.PI) * animation.route[step].hop * hop;
+            if (actor) {
+                pawn.heading = Math.atan2(to.x - from.x, to.z - from.z);
+                actor.group.rotation.y = pawn.heading;
+                actor.update('Walk', dt / 1000, false);
+            }
             shadowsDirty = true;
             moving = true;
             moveFocus = seat;
@@ -392,6 +413,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
             return;
         }
         if (moving || animated || (automatic && eventFocus) || easingCamera || pendingCoins) queueFrame();
+        else if (idling) idleTimer = setTimeout(queueFrame, Math.max(0, 42 - (performance.now() - now)));
     }
 
     function resize() {
@@ -451,6 +473,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
         disposed = true;
         tileHint.hidden = true;
         cancelAnimationFrame(frame);
+        clearTimeout(idleTimer);
         controls.abort();
         resizeObserver.disconnect();
         highlightGeometry.dispose();
@@ -462,6 +485,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
         floor.dispose();
         atlas.dispose();
         effects.dispose();
+        characterModels.dispose(pawns);
         world.dispose();
         scene.clear();
         renderer.dispose();
@@ -705,6 +729,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
             if (fresh) {
                 effects.reset();
                 moveFocus = eventFocus = pendingCoins = null;
+                celebrateAt = Infinity;
             }
             if (freshTravel?.length || feedback?.dice || feedback?.focus != null) manualCamera = false;
             const now = performance.now();
@@ -743,6 +768,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
             let movementEnd = now + diceDelay;
             pawns.forEach((pawn, seat) => {
                 const player = game.players[seat];
+                characterModels.update(pawn, player?.run?.character, playerColors[seat]);
                 const visible = Boolean(player && !player.out);
                 if (pawn.object.visible !== visible) shadowsDirty = true;
                 pawn.object.visible = visible;
@@ -755,6 +781,10 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
                 const target = player.position;
                 if (fresh || pawn.position === null || reducedMotion.matches) {
                     pawn.object.position.copy(destination(target, seat));
+                    if (fresh) {
+                        pawn.heading = .35;
+                        if (pawn.actor) pawn.actor.group.rotation.y = pawn.heading;
+                    }
                     pawn.animations.length = 0;
                     shadowsDirty = true;
                 } else {
@@ -770,7 +800,9 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
                 movementEnd = Math.max(movementEnd, pawn.animations.at(-1)?.end ?? now);
                 pawn.position = target;
             });
-            activeSeat = game.winner == null ? game.turn : null;
+            if (!fresh && game.winner != null && game.winner !== winner && !reducedMotion.matches) celebrateAt = movementEnd;
+            winner = game.winner;
+            activeSeat = winner == null ? game.turn : null;
             if (activeSeat != null) turnRingMaterial.color.setHex(playerColors[activeSeat]);
             const center = feedback?.focus ?? changedLots[0];
             if (center != null && settingsState.follow && !reducedMotion.matches) {
@@ -781,6 +813,16 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
             }
             queueFrame();
             return movementEnd;
+        },
+        setVisible(next) {
+            if (visible === next) return;
+            visible = next;
+            if (visible) refreshShadows();
+            else {
+                cancelAnimationFrame(frame);
+                clearTimeout(idleTimer);
+                frame = lastRender = 0;
+            }
         },
         settings(next) { setSettings(next); },
         dispose

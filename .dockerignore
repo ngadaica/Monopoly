@@ -1,0 +1,10 @@
+.git
+**/.vs
+**/[Bb]in
+**/[Oo]bj
+**/*.user
+**/*.suo
+**/*.pubxml
+**/*.publishsettings
+**/.env
+**/.env.*

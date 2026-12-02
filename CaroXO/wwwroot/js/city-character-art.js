@@ -7,7 +7,7 @@ export const cityCharacterArt = [
     { model: 'thief', x: '5%', y: '81%' },
     { model: 'mage', x: '48%', y: '81%' },
     { model: 'arsonist', x: '91%', y: '81%' },
-    { model: 'ghost', portrait: 'ghost.webp' }
+    { model: 'ghost', portrait: 'ghost-portrait.jpg' }
 ];
 
 export function cityPortraitStyle(id) {

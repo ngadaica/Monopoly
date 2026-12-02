@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three/three.module.min.js';
 import { RoundedBoxGeometry } from '../lib/three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../lib/three/addons/environments/RoomEnvironment.js';
-import { duelBoardImage, duelLayout, duelPoint } from './duel-art.js';
+import { duelBoardImage, duelLayout, duelPoint, xiangqiMotion } from './duel-art.js';
 import { createDuelPieces } from './duel-models.js';
 
 const surface = .41;
@@ -78,14 +78,17 @@ export function mountDuelScene(viewport, variant, onCell, onFailure) {
     }
 
     const actors = new THREE.Group();
+    const capturedActors = new THREE.Group();
     const marks = new THREE.Group();
-    scene.add(actors, marks);
+    scene.add(actors, capturedActors, marks);
     const square = remember(new THREE.PlaneGeometry(.91, .91));
     const disc = remember(new THREE.CircleGeometry(.44, 32));
     const dot = remember(new THREE.CircleGeometry(.106, 20));
     const ring = remember(new THREE.RingGeometry(.368, .445, 36));
+    const moveRing = remember(new THREE.RingGeometry(.405, .486, 36));
     const markerMaterials = Object.fromEntries(Object.entries({
-        selected: [0xf6c263, .64], last: [0xf4dc84, .34], target: [0x244e40, .87], check: [0xf15d4a, .73]
+        selected: [0xf6c263, .64], last: [0xf4dc84, .34], target: [0x244e40, .87], check: [0xf15d4a, .73],
+        movedFrom: [0xac6824, .78], movedTo: [0xffd451, .96], captured: [0xc6372c, .96]
     }).map(([key, [color, opacity]]) => [key, remember(new THREE.MeshBasicMaterial({
         color, opacity, transparent: true, depthWrite: false, toneMapped: false
     }))]));
@@ -109,6 +112,8 @@ export function mountDuelScene(viewport, variant, onCell, onFailure) {
     let zoom = 1;
     let pointer;
     let animations = [];
+    let captureEffect;
+    const travel = chess ? 290 : xiangqiMotion.travel;
 
     function queue() {
         if (!frame && !disposed) frame = requestAnimationFrame(render);
@@ -137,20 +142,30 @@ export function mountDuelScene(viewport, variant, onCell, onFailure) {
 
     function render(now) {
         frame = 0;
-        const active = animations.length > 0;
+        const active = animations.length > 0 || Boolean(captureEffect);
         animations = animations.filter(({ object, oldX, oldZ, x, z, start }) => {
-            const t = Math.min(1, (now - start) / 290);
+            const t = THREE.MathUtils.clamp((now - start) / travel, 0, 1);
             const fraction = t * t * (3 - 2 * t);
             object.position.set(THREE.MathUtils.lerp(oldX, x, fraction), surface + Math.sin(t * Math.PI) * .20,
                 THREE.MathUtils.lerp(oldZ, z, fraction));
             return t < 1;
         });
+        if (captureEffect && now >= captureEffect.start) {
+            const { object, start } = captureEffect;
+            const t = Math.min(1, (now - start) / xiangqiMotion.capture);
+            object.position.y = surface + .64 * t;
+            object.scale.setScalar(1 - t);
+            if (t === 1) {
+                capturedActors.remove(object);
+                captureEffect = null;
+            }
+        }
         placeCamera();
         renderer.shadowMap.needsUpdate = shadowDirty || active;
         shadowDirty = false;
         try { renderer.render(scene, camera); }
         catch (error) { onFailure(error); return; }
-        if (animations.length) queue();
+        if (animations.length || captureEffect) queue();
     }
 
     function moveView(nextYaw, nextTilt, nextZoom) {
@@ -245,9 +260,8 @@ export function mountDuelScene(viewport, variant, onCell, onFailure) {
         throw error;
     }
 
-    function mark(index, kind, piece, order) {
+    function mark(index, kind, piece, order, geometry = kind === 'target' ? piece ? ring : dot : chess ? square : disc) {
         if (index < 0 || index == null) return;
-        const geometry = kind === 'target' ? piece ? ring : dot : chess ? square : disc;
         const marker = new THREE.Mesh(geometry, markerMaterials[kind]);
         const [x, z] = duelPoint(variant, index);
         marker.rotation.x = -Math.PI / 2;
@@ -265,7 +279,10 @@ export function mountDuelScene(viewport, variant, onCell, onFailure) {
                 state = game;
                 ply = game.history.length;
                 actors.clear();
+                capturedActors.clear();
                 animations = [];
+                captureEffect = null;
+                const start = performance.now();
                 const movingFrom = new Map();
                 if (move) {
                     movingFrom.set(move.to, move.from);
@@ -284,14 +301,24 @@ export function mountDuelScene(viewport, variant, onCell, onFailure) {
                     if (!movingFrom.has(index)) return;
                     const [oldX, oldZ] = duelPoint(variant, movingFrom.get(index));
                     object.position.set(oldX, surface, oldZ);
-                    animations.push({ object, oldX, oldZ, x, z, start: performance.now() });
+                    animations.push({ object, oldX, oldZ, x, z, start });
                 });
+                if (!chess && move?.captured) {
+                    const object = pieces.clone(move.captured);
+                    const [x, z] = duelPoint(variant, move.to);
+                    object.position.set(x, surface, z);
+                    capturedActors.add(object);
+                    captureEffect = { object, start: start + travel - 45 };
+                }
                 shadowDirty = true;
             }
-            if (!chess) for (const object of actors.children) object.rotation.y = flipped ? Math.PI : 0;
+            if (!chess) {
+                for (const object of actors.children) object.rotation.y = flipped ? Math.PI : 0;
+                if (captureEffect) captureEffect.object.rotation.y = flipped ? Math.PI : 0;
+            }
             marks.clear();
-            mark(last?.from, 'last', null, 1);
-            mark(last?.to, 'last', null, 1);
+            mark(last?.from, chess ? 'last' : 'movedFrom', null, 1, chess ? square : moveRing);
+            mark(last?.to, chess ? 'last' : last?.captured ? 'captured' : 'movedTo', null, 1, chess ? square : moveRing);
             mark(game.checked, 'check', null, 2);
             mark(view.source, 'selected', null, 3);
             for (const target of view.targets) mark(target, 'target', game.board[target], 4);

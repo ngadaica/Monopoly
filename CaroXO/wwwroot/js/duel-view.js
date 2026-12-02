@@ -1,7 +1,7 @@
 import { chessClaim, chessMoves, chessSquare, promotions } from './chess-game.js?v=2';
-import { xiangqiMoves, xiangqiSquare } from './xiangqi-game.js?v=2';
+import { xiangqiMoves, xiangqiSquare } from './xiangqi-game.js?v=3';
 import { chessIsPaused } from './chess-clock.js?v=2';
-import { duelBoardImage, duelLayout, duelPoint, duelSymbol, loadDuelLetters } from './duel-art.js';
+import { duelBoardImage, duelLayout, duelPoint, duelSymbol, loadDuelLetters, xiangqiMotion } from './duel-art.js';
 
 const images = new Map();
 const button = (type, label, value = '', light = false) =>
@@ -13,6 +13,7 @@ export function setupDuelView(board, dispatch) {
     const stage = document.querySelector('#duel-scene');
     const viewport = stage.querySelector('.duel-viewport');
     const notice = document.querySelector('#duel-notice');
+    const computerNotice = document.querySelector('#duel-computer-move');
     const toggleButtons = [...tools.querySelectorAll('[data-duel-view]')];
     const flipButton = tools.querySelector('[data-duel-flip]');
     const gamePanel = document.querySelector('#game-panel');
@@ -66,7 +67,43 @@ export function setupDuelView(board, dispatch) {
             '<span>' + duelSymbol(game.variant, piece) + '</span>' + stamp + '</span>';
     }
 
-    function refresh(snap = false) {
+    function describeMove(move, names) {
+        const capture = move.captured;
+        return names[move.kind] + ' ' + move.label +
+            (capture ? ', ăn ' + names[capture.kind] + ' ' + showName(capture.side) : '');
+    }
+
+    function animateXiangqiMove(move) {
+        const origin = board.querySelector('[data-value="' + move.from + '"]');
+        const destination = board.querySelector('[data-value="' + move.to + '"]');
+        const incoming = destination.firstElementChild;
+        const x = origin.offsetLeft - destination.offsetLeft;
+        const y = origin.offsetTop - destination.offsetTop;
+        destination.classList.add('duel-moving');
+        const slide = incoming.animate([
+            { transform: `translate(${x}px, ${y}px)` },
+            { transform: 'translate(0, 0)' }
+        ], { duration: xiangqiMotion.travel, easing: 'cubic-bezier(.4, 0, .25, 1)' });
+
+        if (!move.captured) {
+            slide.onfinish = () => destination.classList.remove('duel-moving');
+            return;
+        }
+
+        destination.insertAdjacentHTML('beforeend', pieceToken(move.captured));
+        const captured = destination.lastElementChild;
+        captured.classList.add('duel-captured');
+        const take = captured.animate([
+            { transform: 'scale(1)', opacity: 1 },
+            { transform: 'translateY(-45%) scale(.45)', opacity: 0 }
+        ], { delay: xiangqiMotion.travel - 45, duration: xiangqiMotion.capture, fill: 'forwards', easing: 'ease-out' });
+        take.onfinish = () => {
+            captured.remove();
+            destination.classList.remove('duel-moving');
+        };
+    }
+
+    function refresh(snap = false, moveToAnimate = null) {
         if (!game) return;
         const variant = game.variant;
         const { width, depth, columns, rows, names } = duelLayout(variant);
@@ -92,7 +129,9 @@ export function setupDuelView(board, dispatch) {
             const label = coordinate(index) + (piece ? ' · ' + names[piece.kind] + ' ' + showName(piece.side) : '') +
                 (targets.has(index) ? ' · Có thể đi' : '');
             const classes = ['duel-cell', source === index && 'selected', targets.has(index) && 'target',
-                last && (last.from === index || last.to === index) && 'last', game.checked === index && 'checked',
+                last && (last.from === index || last.to === index) && 'last',
+                !chess() && last?.from === index && 'last-origin',
+                !chess() && last?.to === index && (last.captured ? 'last-capture' : 'last-destination'), game.checked === index && 'checked',
                 piece && 'occupied'].filter(Boolean).join(' ');
             return '<button type="button" class="' + classes + '" data-action="duel-cell" data-value="' + index +
                 '" aria-label="' + label + '" aria-pressed="' + (source === index) + '" tabindex="' +
@@ -100,6 +139,15 @@ export function setupDuelView(board, dispatch) {
                 (piece ? pieceToken(piece) : '') + '</button>';
         }).join('');
         if (focusedCell != null) board.querySelector('[data-value="' + focusedCell + '"]')?.focus({ preventScroll: true });
+        if (moveToAnimate && !scene && !matchMedia('(prefers-reduced-motion: reduce)').matches) animateXiangqiMove(moveToAnimate);
+
+        const showComputerMove = !chess() && playingComputer;
+        const computerMove = showComputerMove ? game.history.findLast(move => move.side !== currentSeat) : null;
+        const computerText = computerMove ? 'Máy vừa đi: ' + describeMove(computerMove, names) + '.'
+            : showComputerMove ? 'Bạn cầm ' + showName(currentSeat) + ' · Máy cầm ' + showName(1 - currentSeat) : '';
+        computerNotice.hidden = !showComputerMove;
+        computerNotice.classList.toggle('is-capture', Boolean(computerMove?.captured));
+        if (computerNotice.textContent !== computerText) computerNotice.textContent = computerText;
 
         tag.textContent = game.result ? 'KẾT QUẢ' : 'LƯỢT CHƠI';
         const computerTurn = playingComputer && game.turn !== currentSeat;
@@ -131,7 +179,7 @@ export function setupDuelView(board, dispatch) {
         actions.innerHTML = controlsMarkup();
         extra.innerHTML = last ? '<section class="duel-history"><h3>Nước đi gần đây</h3><ol reversed start="' + game.history.length +
             '">' + game.history.slice(-8).reverse().map(move => '<li><span>' + showName(move.side) + '</span><b>' +
-                move.label + '</b></li>').join('') + '</ol></section>' : '';
+                (chess() ? move.label : describeMove(move, names)) + '</b></li>').join('') + '</ol></section>' : '';
         scene?.update(game, { flipped, source, targets, snap });
     }
 
@@ -180,7 +228,7 @@ export function setupDuelView(board, dispatch) {
         const requested = generation;
         notice.textContent = 'Đang mở bàn 3D…';
         try {
-            const [{ mountDuelScene }] = await Promise.all([import('./duel-3d.js?v=1'), loadDuelLetters(game.variant)]);
+            const [{ mountDuelScene }] = await Promise.all([import('./duel-3d.js?v=2'), loadDuelLetters(game.variant)]);
             if (requested !== generation) return;
             scene = mountDuelScene(viewport, game.variant, pick, failure);
             setBoardVisible();
@@ -253,6 +301,8 @@ export function setupDuelView(board, dispatch) {
 
     return {
         update(next, canPlay, seat, snap, vsComputer = false, chessDrawAnswer = false) {
+            const moveToAnimate = !snap && next.variant === 'co-tuong' && game === next && next.history.length === ply + 1
+                ? next.history.at(-1) : null;
             if (game !== next || ply !== next.history.length || result !== next.result || !canPlay ||
                 (next.variant !== 'co-vua' && next.drawOffer != null)) clearSelection();
             if (!game || seat !== currentSeat) {
@@ -268,7 +318,7 @@ export function setupDuelView(board, dispatch) {
             result = next.result;
             allowed = canPlay;
             tools.hidden = false;
-            refresh(snap);
+            refresh(snap, moveToAnimate);
             setBoardVisible();
             load();
         },
@@ -309,6 +359,8 @@ export function setupDuelView(board, dispatch) {
             clearSelection();
             tools.hidden = true;
             notice.textContent = '';
+            computerNotice.hidden = true;
+            computerNotice.textContent = '';
             for (const key of ['--duel-ratio', '--duel-surface', '--duel-cell-width', '--duel-cell-height']) board.style.removeProperty(key);
             delete board.dataset.flipped;
             stop();

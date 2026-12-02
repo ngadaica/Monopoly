@@ -13,6 +13,7 @@ const xiangqi = {
 };
 export const duelLayout = variant => variant === 'co-vua' ? chess : xiangqi;
 export const duelSymbol = (variant, { kind, side }) => variant === 'co-vua' ? chess.symbols[kind] : xiangqi.symbols[side][kind];
+export const xiangqiMotion = { travel: 460, capture: 260 };
 
 export async function loadDuelLetters(variant) {
     if (variant !== 'co-tuong') return;

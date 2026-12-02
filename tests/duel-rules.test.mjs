@@ -88,8 +88,12 @@ test('xiangqi cannon needs a screen to capture and a crossed soldier can go side
     assert.equal(playXiangqi(cannon, { from: 64, to: 37 }), false);
     assert.equal(playXiangqi(cannon, { from: 64, to: 19 }), true);
     assert.equal(cannon.captured[0].kind, 'r');
+    assert.equal(cannon.history[0].kind, 'c');
+    assert.deepEqual(cannon.history[0].captured, { kind: 'r', side: 1, id: 19 });
     const soldier = newXiangqi('3k5/9/9/9/4P4/9/9/9/9/4K4');
     assert.equal(playXiangqi(soldier, { from: 40, to: 41 }), true);
+    assert.equal(soldier.history[0].kind, 'p');
+    assert.equal(soldier.history[0].captured, null);
 });
 
 test('xiangqi loses on stalemate and distinguishes quiet repetition from perpetual check', () => {

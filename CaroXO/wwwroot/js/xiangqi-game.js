@@ -200,6 +200,8 @@ export function playXiangqi(game, { from, to }) {
         game.board[from]?.side !== game.turn || !legal(game.board, from, to)) return false;
     const { target, occurrences } = pushMove(game, { from, to });
     const move = game.history.at(-1);
+    move.kind = game.board[to].kind;
+    move.captured = target;
     move.label = xiangqiSquare(from) + ' → ' + xiangqiSquare(to) + (move.gaveCheck ? ' +' : '');
     if (target) game.captured.push(target);
     game.result = hasMove(game) ? repeatedResult(game, occurrences) :

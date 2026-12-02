@@ -58,7 +58,7 @@ export function setupDuelComputer(onMove) {
             stop();
             const job = { game, level, ply };
             pending = job;
-            job.delay = setTimeout(() => start(job), 310);
+            job.delay = setTimeout(() => start(job), game.variant === 'co-tuong' ? 850 : 310);
         },
         stop
     };

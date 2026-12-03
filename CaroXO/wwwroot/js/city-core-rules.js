@@ -1,5 +1,5 @@
 
-import { cityItems, cityRandom, cityUpgrades, missionOptions } from './city-roguelite.js';
+import { cityBottomlessBagPrice, cityItems, cityRandom, cityUpgrades } from './city-roguelite.js';
 
 const ids = new Map(cityUpgrades.map(({ id }, index) => [id, index]));
 const person = game => game.players[game.turn];
@@ -13,6 +13,10 @@ const lotExchange = 'doi-lo-mien-phi';
 const buildingPermit = 'giay-phep-dac-cach';
 const missingLot = 'san-lo-con-thieu';
 const lotPrediction = 'dat-cuoc-vao-khu-pho';
+const lapCores = ['doi-cong-trinh', 'ban-do-giao-thong'];
+const stopCore = 'dung-dung-luc';
+const rentPassCore = 've-di-qua-pho';
+const reserveCore = 'tu-do-du-phong';
 
 export function hasCityCore(player, id) {
     return player?.run?.upgrades.includes(ids.get(id)) ?? false;
@@ -24,6 +28,63 @@ export function coreEligible(player, id) {
 
 function take(player, id) { player.run.cores[id] = true; }
 function oncePerRound(game, player, id) { return hasCityCore(player, id) && player.run.cores[id] !== game.run.round; }
+export function coreAcquired(game, seat, index) {
+    const player = game.players[seat];
+    const id = cityUpgrades[index].id;
+    const state = player.run.cores;
+    if (lapCores.includes(id)) (state.lapOrigins ??= {})[id] = player.run.laps;
+    if (id === stopCore) state.stopSigns = 2;
+}
+
+function lapCharges(player, id) {
+    const { laps, cores } = player.run;
+    return Math.max(0, Math.floor((laps - (cores.lapOrigins?.[id] ?? 0)) / 3) - (cores.lapUses?.[id] ?? 0));
+}
+
+function useLapCharge(player, id) {
+    const used = player.run.cores.lapUses ??= {};
+    used[id] = (used[id] ?? 0) + 1;
+}
+
+function stopSignsLeft(player) {
+    return hasCityCore(player, stopCore) ? player.run.cores.stopSigns ?? 2 : 0;
+}
+
+function rentPasses(player) {
+    const state = player.run.cores;
+    return state.walkPasses ?? (state.walkPass ? [player.run.turns] : []);
+}
+
+export function cityHasStopSign(game, index) {
+    return (game.run?.stopSigns ?? []).includes(index);
+}
+
+export function coreStopDistance(game, from, distance, length) {
+    const signs = game.run?.stopSigns;
+    if (!signs?.length || !distance) return distance;
+    const direction = Math.sign(distance);
+    for (let step = 1; step <= Math.min(length, Math.abs(distance)); step++) {
+        const tile = (from + step * direction + length) % length;
+        const index = signs.indexOf(tile);
+        if (index < 0) continue;
+        signs.splice(index, 1);
+        game.reroll = false;
+        return step * direction;
+    }
+    return distance;
+}
+
+export function coreGuaranteeLoan(player, shortage) {
+    if (!hasCityCore(player, 'bao-lanh-khoan-thue') || shortage <= 0) return 0;
+    const { cores: state, turns } = player.run;
+    const principal = Math.min(300, shortage);
+    state.guaranteeCount = (state.guaranteeCount ?? 0) + 1;
+    (state.guaranteeLoans ??= []).push({ principal, amount: principal + 50 * state.guaranteeCount,
+        due: turns + 2, label: 'bảo lãnh khoản thuê' });
+    player.cash += principal;
+    return principal;
+}
+
 function withinPhase(game, ...phases) { return phases.includes(game.phase); }
 
 function prompt(game, type, detail) {
@@ -87,10 +148,6 @@ export function coreRollOptions(game, dice, api) {
         }
     };
     if (pair && oncePerRound(game, player, 'hai-mat-xuc-xac')) adjustments('hai-mat-xuc-xac', [-1, 1]);
-    if (pair && coreEligible(player, 'dung-dung-luc')) {
-        options.push(opportunity('dung-dung-luc', 'Bỏ lượt tung thêm · Nhận 100'));
-        if (player.run.items.length < 3) options.push(opportunity('dung-dung-luc', 'Bỏ lượt tung thêm · Nhận vật phẩm', 1));
-    }
     const state = player.run.cores;
     if (state.visitedChance && state.visitedPost && coreEligible(player, 'giay-thong-hanh-do-thi'))
         adjustments('giay-thong-hanh-do-thi', [-1, 1]);
@@ -195,9 +252,14 @@ export function coreRentPaid(game, visitor, owner, payment, api) {
         lot.frozenUntil = game.run.round + 2;
     }
     if (payment.welcome) delete state.welcome;
-    if (payment.userAmount >= 100 && coreEligible(tenant, 've-di-qua-pho')) {
-        take(tenant, 've-di-qua-pho');
-        tenant.run.cores.walkPass = true;
+    if (hasCityCore(tenant, rentPassCore)) {
+        const state = tenant.run.cores;
+        const earned = state.walkPassCount ?? Number(Boolean(state[rentPassCore]));
+        if (payment.userAmount >= 100 * (earned + 1)) {
+            state.walkPasses = [...rentPasses(tenant), tenant.run.turns + 1];
+            state.walkPassCount = earned + 1;
+            delete state.walkPass;
+        }
     }
     if (kind === 'service' && hasCityCore(player, 'dau-tu-dien-nuoc')) {
         const seen = state.paidUtilities ??= [];
@@ -248,16 +310,17 @@ export function coreTurnBills(game) {
         player.cash += 150;
         delete state.deposit;
     }
-    if (state.redeemed?.due <= turns) {
-        const lot = game.lots[state.redeemed.index];
-        if (lot.owner === game.turn && !lot.mortgaged) player.cash += 50;
-        delete state.redeemed;
-    }
     const due = [];
     for (const name of ['installment', 'rentLoan']) {
         if (!(state[name]?.due <= turns)) continue;
         due.push({ amount: state[name].amount, name: state[name].label });
         delete state[name];
+    }
+    if (state.guaranteeLoans?.length) {
+        for (const loan of state.guaranteeLoans) {
+            if (loan.due <= turns) due.push({ amount: loan.amount, name: loan.label, guarantee: true });
+        }
+        state.guaranteeLoans = state.guaranteeLoans.filter(loan => loan.due > turns);
     }
     if (player.run.loan?.due <= turns) {
         due.push({ amount: player.run.loan.amount, name: 'khoản vay ngân hàng' });
@@ -277,15 +340,6 @@ const contractLabels = {
 export function coreEventAction(game, action, seat = game.turn) {
     if (game.run?.world == null) return;
     const round = game.run.round;
-    if (['build', 'mortgage'].includes(action) && game.run.coreFirstActionRound !== round) {
-        game.run.coreFirstActionRound = round;
-        for (const player of game.players) {
-            const state = player.run.cores;
-            if (player.out || state.news?.round !== round || state.news.action !== action) continue;
-            state.newsWins = (state.newsWins ?? 0) + 1;
-            player.cash += 100;
-        }
-    }
     const player = game.players[seat];
     const state = player.run.cores;
     if (state.contract?.round === round && state.contract.action === action) {
@@ -300,73 +354,57 @@ export function coreTradeCondition(game, offer, api) {
             offer.lot >= 0 && api.tiles[offer.lot].kind === 'land' && offer.receiveCash > offer.cash && !game.lots[offer.lot].coreShare);
 }
 
-export function coreTrade(game, offer) {
+export function coreTrade(game, offer, tiles) {
     if (!game.run) return;
     const seller = person(game);
     if (offer.coreShare) {
         take(seller, 'doi-chu-giu-dong-tien');
         game.lots[offer.lot].coreShare = { seller: game.turn, left: 120, count: 2 };
     }
-    if (offer.lot >= 0 || offer.receiveLot >= 0) {
-        const seats = [game.turn, offer.partner];
-        const pair = [...seats].sort().join('/');
-        const pairs = game.run.coreBrokerPairs ??= [];
-        if (!pairs.includes(pair)) {
-            const eligible = seats.filter(seat => {
-                const player = game.players[seat];
-                return hasCityCore(player, 'phi-moi-gioi') && (player.run.cores.brokerFees ?? 0) < 2;
-            });
-            if (eligible.length) {
-                pairs.push(pair);
-                for (const seat of eligible) {
-                    const state = game.players[seat].run.cores;
-                    state.brokerFees = (state.brokerFees ?? 0) + 1;
-                }
-                for (const seat of seats) game.players[seat].cash += 40;
-            }
-        }
-    }
-    for (const seat of [game.turn, offer.partner]) {
-        const state = game.players[seat].run.cores;
-        if ([offer.lot, offer.receiveLot].includes(state.redeemed?.index)) delete state.redeemed;
-    }
+    const traded = [offer.lot, offer.receiveLot].filter(index => index >= 0);
+    if (!traded.length) return '';
+    const value = traded.reduce((sum, index) => sum + tiles[index].price, 0) +
+        (traded.length === 1 ? offer.cash + offer.receiveCash : 0);
+    const bonus = Math.floor(value / 10);
+    const recipients = [game.turn, offer.partner].filter(seat => hasCityCore(game.players[seat], 'phi-moi-gioi'));
+    for (const seat of recipients) game.players[seat].cash += bonus;
+    return recipients.length ? ' Phí môi giới · ' + recipients.map(seat => 'Người chơi ' + (seat + 1)).join(', ') +
+        ' nhận ' + bonus + ' mỗi người.' : '';
+}
+
+export function coreItemCapacity(player) {
+    return player.run?.cores.bottomlessBag ? 4 : 3;
+}
+
+export function coreCanBuyBag(player) {
+    return hasCityCore(player, reserveCore) && !player.run.cores.bottomlessBag;
 }
 
 export function corePromoteItem(player) {
-    if (player.run.cores.reserveItem != null && player.run.items.length < 3) {
+    if (player.run.cores.reserveItem != null && coreCanShop(player)) {
         player.run.items.push(player.run.cores.reserveItem);
         delete player.run.cores.reserveItem;
     }
 }
 
 export function coreCanShop(player) {
-    return player.run.items.length < 3 ||
-        hasCityCore(player, 'tu-do-du-phong') && player.run.cores.reserveItem == null;
-}
-
-export function coreStoreItem(player, id) {
-    if (player.run.items.length < 3) player.run.items.push(id);
-    else player.run.cores.reserveItem = id;
+    return player.run.items.length < coreItemCapacity(player);
 }
 
 export function coreMissionBonus(player) {
-    if (!player.run.cores.researched) return;
-    player.cash += 60;
-    delete player.run.cores.researched;
+    if (hasCityCore(player, 'dieu-tra-khu-pho')) player.cash += 200;
 }
 
 function canMoveHouse(game, from, to, api) {
-    const source = game.lots[from], dest = game.lots[to], group = api.tiles[from]?.group;
-    if (from === to || group == null || api.tiles[to]?.group !== group || source?.owner !== game.turn || dest?.owner !== game.turn || api.haunted(game, to) ||
-        source.level < 1 || source.level > 4 || dest.level >= 4) return false;
-    const indices = api.groupIndices(from);
-    if (!indices.every(index => game.lots[index].owner === game.turn && !game.lots[index].mortgaged)) return false;
-    const levels = indices.map(index => game.lots[index].level + Number(index === to) - Number(index === from));
-    return Math.max(...levels) - Math.min(...levels) <= 1;
+    const source = game.lots[from], dest = game.lots[to];
+    return from !== to && api.tiles[from]?.kind === 'land' && api.tiles[to]?.kind === 'land' &&
+        source.owner === game.turn && dest.owner === game.turn && !source.mortgaged && !dest.mortgaged &&
+        source.level > 0 && dest.level < 5 && !api.haunted(game, to);
 }
 
 function loans(player) {
-    const entries = [player.run.loan, player.run.cores.installment, player.run.cores.rentLoan];
+    const { cores: state } = player.run;
+    const entries = [player.run.loan, state.installment, state.rentLoan, ...(state.guaranteeLoans ?? [])];
     return entries.map((entry, index) => {
         if (!entry) return null;
         const principal = entry.principal ?? (index === 0 ? entry.amount - (entry.interest ?? 0) : entry.amount);
@@ -422,19 +460,17 @@ export function coreChoices(game, selected, api) {
     if (withinPhase(game, 'roll', 'buy')) {
         if (has('cong-trinh-tra-gop') && !state.installment && state.installmentRound !== game.run.round && api.canBuild(game, selected))
             offer('cong-trinh-tra-gop', 'Xây trả góp · ' + (api.buildPrice(game, selected) + 25) + ' sau hai lượt', selected);
-        if (ready('von-quay-vong') && mine && lot.mortgaged && player.cash >= api.equity(selected, lot))
-            offer('von-quay-vong', 'Chuộc chỉ trả gốc · ' + api.equity(selected, lot), selected);
         if (ready('khu-pho-tu-quan') && mine && at.group != null) {
             if (state.communityGroup == null && api.groupIndices(selected).every(index => game.lots[index].owner === game.turn))
                 offer('khu-pho-tu-quan', 'Chọn nhóm tự quản', selected);
             else if (at.group === state.communityGroup && state.communityMarks >= 3 && lot.level < 4 && api.canBuild(game, selected))
                 offer('khu-pho-tu-quan', 'Dùng 3 dấu để xây một nhà', selected);
         }
-        if (ready('doi-cong-trinh') && mine && at.group != null) {
+        if (has('doi-cong-trinh') && lapCharges(player, 'doi-cong-trinh') && mine && at.kind === 'land') {
             if (state.houseSource != null && canMoveHouse(game, state.houseSource, selected, api))
                 offer('doi-cong-trinh', 'Chuyển nhà tới ' + at.name, selected);
-            if (lot.level > 0 && lot.level < 5 && state.houseSource !== selected)
-                offer('house-source', 'Chọn ' + at.name + ' làm nhà nguồn', selected);
+            if (lot.level > 0 && !lot.mortgaged && state.houseSource !== selected)
+                offer('house-source', 'Chọn ' + at.name + ' để dời một cấp công trình', selected);
         }
         if (ready('chot-so-xanh') && mine && !lot.mortgaged) offer('chot-so-xanh', 'Đánh dấu nguồn thuê · Thưởng 150', selected);
     }
@@ -466,26 +502,19 @@ export function coreChoices(game, selected, api) {
         if (ready('giu-chan-khach') && mine && at.kind === 'land' && !lot.mortgaged)
             offer('giu-chan-khach', 'Giảm giá thuê ở ' + at.name + ' trong vòng này', selected);
         if (!player.jail) {
-            if (state.walkPass) offer('ve-di-qua-pho', 'Dùng vé đi ba ô');
+            if (rentPasses(player).some(turn => turn <= player.run.turns)) offer(rentPassCore, 'Dùng vé đi ba ô');
             const distance = at ? (selected - player.position + api.tiles.length) % api.tiles.length : 0;
-            if (ready('ban-do-giao-thong') && !state.forecast && distance >= 2 && distance <= 12)
-                offer('ban-do-giao-thong', 'Dự đoán dừng ở ' + at.name, selected);
+            if (has('ban-do-giao-thong') && lapCharges(player, 'ban-do-giao-thong') && !state.forecast && distance >= 2 && distance <= 12)
+                offer('ban-do-giao-thong', 'Đánh dấu ' + at.name + ' · Thưởng 160', selected);
             if (ready('van-bai-cuoi') && !state.forecast)
                 forecasts.forEach(([, name], index) => offer('van-bai-cuoi', 'Dự đoán · ' + name, index));
         }
-        if (game.run.warning != null) {
-            const next = game.run.round + 1;
-            if (has('phong-vien-khu-pho') && state.news?.round !== next && (state.newsWins ?? 0) < 2) {
-                offer('phong-vien-khu-pho', 'Dự đoán sự kiện · Có người xây trước', 0);
-                offer('phong-vien-khu-pho', 'Dự đoán sự kiện · Có người thế chấp trước', 1);
-            }
-            if (ready('hop-dong-theo-su-kien')) {
-                const target = contractEvents[game.run.warning];
-                offer('hop-dong-theo-su-kien', 'Nhận hợp đồng · ' + contractLabels[target]);
-            }
+        if (at && stopSignsLeft(player) > 0 && !cityHasStopSign(game, selected))
+            offer(stopCore, 'Đặt Biển bắt buộc dừng tại ' + at.name, selected);
+        if (game.run.warning != null && ready('hop-dong-theo-su-kien')) {
+            const target = contractEvents[game.run.warning];
+            offer('hop-dong-theo-su-kien', 'Nhận hợp đồng · ' + contractLabels[target]);
         }
-        if (has('dieu-tra-khu-pho') && player.run.mission == null && player.run.missionChoices.length && !state.researched)
-            offer('dieu-tra-khu-pho', 'Đổi danh sách nhiệm vụ');
         if (ready('tat-toan-som')) {
             for (const entry of loans(player)) {
                 if (entry?.fee > 0 && player.cash >= entry.amount - entry.fee)
@@ -496,11 +525,11 @@ export function coreChoices(game, selected, api) {
     if (withinPhase(game, 'roll', 'buy', 'debt') && ready('phien-thanh-ly-cuoi') && mine && lot.level < 5 && api.management(game, selected).sell)
         offer('phien-thanh-ly-cuoi', 'Thanh lý một nhà · Nhận ' + Math.floor(at.build * .75), selected);
     if (game.phase === 'debt') {
-        if (ready('bao-lanh-khoan-thue') && game.debt.rent && player.cash < game.debt.amount)
-            offer('bao-lanh-khoan-thue', 'Ứng ' + Math.min(150, game.debt.amount - player.cash) + ' tiền thuê');
         if (ready('mo-kho-khan-cap')) player.run.items.forEach((id, slot) =>
             offer('mo-kho-khan-cap', 'Bỏ ' + cityItems[id].name + ' để giảm nợ', slot));
     }
+    if (game.phase === 'shop' && coreCanBuyBag(player) && player.cash >= cityBottomlessBagPrice)
+        offer('tui-khong-day', 'Mua Túi không đáy · ' + cityBottomlessBagPrice + ' · Mở ô vật phẩm thứ tư');
     if (game.phase === 'shop' && oncePerRound(game, player, 'cho-do-cu')) player.run.items.forEach((id, slot) => {
         offer('market-sell', 'Bán ' + cityItems[id].name + ' · Nhận ' + Math.floor(cityItems[id].price / 2), slot);
         if (cityItems.some((entry, i) => i !== id && entry.price <= cityItems[id].price))
@@ -518,15 +547,8 @@ function resolvePrompt(game, id, value, api) {
         case 'dice':
             if (id === 'hai-mat-xuc-xac') state[id] = game.run.round;
             else if (id !== 'skip') take(player, id);
-            if (id === 'dung-dung-luc') {
-                if (value === 0) player.cash += 100;
-                else {
-                    const items = cityItems.flatMap((item, index) => item.price <= 95 ? [index] : []);
-                    player.run.items.push(items[cityRandom(game, items.length)]);
-                }
-            }
-            return api.resolveRoll(game, game.dice, id === 'dung-dung-luc' || id === 'skip' ? 0 : value,
-                ['hai-mat-xuc-xac', 'dung-dung-luc', 'duong-vong-cuoi-pho'].includes(id));
+            return api.resolveRoll(game, game.dice, id === 'skip' ? 0 : value,
+                ['hai-mat-xuc-xac', 'duong-vong-cuoi-pho'].includes(id));
         case 'rail':
             game.phase = 'end';
             if (id === 'skip') return true;
@@ -614,33 +636,34 @@ export function applyCityCoreAction(game, id, value, api) {
             else { take(player, id); api.build(game, value); }
             break;
         case 'house-source': state.houseSource = value; break;
-        case 'doi-cong-trinh': game.lots[state.houseSource].level--; lot.level++; take(player, id); break;
+        case 'doi-cong-trinh':
+            game.lots[state.houseSource].level--;
+            lot.level++;
+            delete state.houseSource;
+            useLapCharge(player, id);
+            break;
         case 'luoi-dien-qua-tai': state.overload = value; take(player, id); break;
-        case 've-di-qua-pho': state.walkPass = false; api.travel(game, 3, true); break;
-        case 'ban-do-giao-thong': state.forecast = { index: value }; take(player, id); break;
+        case rentPassCore: {
+            const passes = [...rentPasses(player)];
+            passes.splice(passes.findIndex(turn => turn <= turns), 1);
+            state.walkPasses = passes;
+            delete state.walkPass;
+            api.travel(game, 3, true);
+            break;
+        }
+        case 'ban-do-giao-thong': state.forecast = { index: value }; useLapCharge(player, id); break;
         case 'van-bai-cuoi': state.forecast = { kind: forecasts[value][0] }; take(player, id); break;
-        case 'phong-vien-khu-pho':
-            state.news = { round: game.run.round + 1, action: value === 0 ? 'build' : 'mortgage' };
+        case stopCore:
+            (game.run.stopSigns ??= []).push(value);
+            state.stopSigns = stopSignsLeft(player) - 1;
             break;
-        case 'bao-lanh-khoan-thue': {
-            const amount = Math.min(150, game.debt.amount - player.cash);
-            player.cash += amount;
-            state.rentLoan = { amount: amount + 20, principal: amount, due: turns + 2, label: 'bảo lãnh tiền thuê' };
-            take(player, id);
+        case 'tui-khong-day':
+            player.cash -= cityBottomlessBagPrice;
+            state.bottomlessBag = true;
+            corePromoteItem(player);
+            coreEventAction(game, 'shop');
+            api.say(game, 'Đã mua Túi không đáy và mở ô vật phẩm thứ tư.');
             break;
-        }
-        case 'von-quay-vong':
-            player.cash -= api.equity(value, lot);
-            lot.mortgaged = false;
-            state.redeemed = { index: value, due: turns + 2 };
-            take(player, id);
-            break;
-        case 'dieu-tra-khu-pho': {
-            const previous = [...player.run.missionChoices];
-            missionOptions(game, player, previous);
-            state.researched = true;
-            break;
-        }
         case 'hop-dong-theo-su-kien':
             state.contract = { round: game.run.round + 1, action: contractEvents[game.run.warning] };
             take(player, id);
@@ -661,7 +684,8 @@ export function applyCityCoreAction(game, id, value, api) {
             const entry = loans(player)[value];
             player.cash -= entry.amount - entry.fee;
             if (!value) player.run.loan = null;
-            else delete state[value === 1 ? 'installment' : 'rentLoan'];
+            else if (value < 3) delete state[value === 1 ? 'installment' : 'rentLoan'];
+            else state.guaranteeLoans.splice(value - 3, 1);
             take(player, id);
             break;
         }
@@ -697,9 +721,18 @@ export function coreProgress(game, seat, tiles) {
     const predictionResult = state.lotPredictionResult;
     return [
         ...(state.deposit ? ['Két tiết kiệm · còn ' + (state.deposit.due - player.run.turns) + ' lượt'] : []),
-        ...['installment', 'rentLoan'].flatMap(key => state[key] ?
-            [state[key].label + ' · ' + state[key].amount + ' đến hạn sau ' + (state[key].due - player.run.turns) + ' lượt'] : []),
+        ...[state.installment, state.rentLoan, ...(state.guaranteeLoans ?? [])].filter(Boolean).map(loan =>
+            loan.label + ' · ' + loan.amount + ' đến hạn sau ' + (loan.due - player.run.turns) + ' lượt'),
         ...(state.communityGroup != null && !state['khu-pho-tu-quan'] ? ['Khu phố tự quản · ' + (state.communityMarks ?? 0) + '/3 dấu'] : []),
+        ...lapCores.filter(id => hasCityCore(player, id)).map(id => cityUpgrades[ids.get(id)].name + ' · ' +
+            (lapCharges(player, id) ? lapCharges(player, id) + ' lượt dùng' :
+                (3 - (player.run.laps - (state.lapOrigins?.[id] ?? 0)) % 3) + ' lần qua Khởi hành nữa')),
+        ...(hasCityCore(player, rentPassCore) ? ['Vé đi qua phố · ' + rentPasses(player).length +
+            ' vé · Mốc tiếp theo ' + 100 * (1 + (state.walkPassCount ?? Number(Boolean(state[rentPassCore]))))] : []),
+        ...(hasCityCore(player, 'bao-lanh-khoan-thue') ?
+            ['Bảo lãnh khoản thuê · Phí lần vay tiếp theo ' + 50 * (1 + (state.guaranteeCount ?? 0))] : []),
+        ...(stopSignsLeft(player) ? ['Biển bắt buộc dừng · còn ' + stopSignsLeft(player)] : []),
+        ...(coreCanBuyBag(player) ? ['Túi không đáy · Mua ở Công viên với giá ' + cityBottomlessBagPrice] : []),
         ...(state.reserveItem != null ? ['Ô dự phòng · ' + cityItems[state.reserveItem].name] : []),
         ...(state.forecast ? ['Dự đoán lần tung kế tiếp · ' + (tiles[state.forecast.index]?.name || forecasts.find(([kind]) => kind === state.forecast.kind)?.[1])] : []),
         ...(state.contract ? ['Hợp đồng vòng ' + state.contract.round + ' · ' + contractLabels[state.contract.action]] : []),

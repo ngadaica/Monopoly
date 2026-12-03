@@ -1,4 +1,4 @@
-import { cityTiles, groupColors, cityHauntedTurns } from './city.js?v=6';
+import { cityTiles, groupColors, cityHauntedTurns, cityHasStopSign } from './city.js?v=6';
 import { cityMovement, cityPoint } from './city-layout.js?v=4';
 import { createCityAudio } from './city-audio.js?v=1';
 import { cityCharacters, cityWorlds } from './city-roguelite.js';
@@ -75,7 +75,7 @@ export function setupCityView(selectTile) {
         button.append(name, tokens);
         button.addEventListener('click', () => selectTile(index));
         flatBoard.append(button);
-        return { button, tokens };
+        return { button, name, tokens };
     });
     picker.addEventListener('change', () => selectTile(Number(picker.value)));
     for (const button of viewButtons) button.addEventListener('click', () => {
@@ -112,6 +112,7 @@ export function setupCityView(selectTile) {
             });
             const label = cityTiles[index].name + (lot?.owner == null ? '' : ', chủ nhà ' + (lot.owner + 1)) +
                 (cityHauntedTurns(gameState, index) ? ', bị ám, cấm xây' : '') +
+                (cityHasStopSign(gameState, index) ? ', có biển bắt buộc dừng' : '') +
                 (names.length ? ', quân ' + names.join(', ') : '');
             if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
             const pieces = pawns.map(seat => {
@@ -124,7 +125,9 @@ export function setupCityView(selectTile) {
     }
 
     function renderFlatBoard() {
-        cells.forEach(({ button }, index) => {
+        cells.forEach(({ button, name }, index) => {
+            const label = cityTiles[index].name + (cityHasStopSign(gameState, index) ? ' · DỪNG' : '');
+            if (name.textContent !== label) name.textContent = label;
             const lot = gameState.lots[index];
             button.setAttribute('aria-pressed', String(index === selected));
             button.toggleAttribute('data-haunted', cityHauntedTurns(gameState, index) > 0);

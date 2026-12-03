@@ -2,9 +2,9 @@ import { caroDirections, caroSize, onCaroBoard, winningLine } from './caro.js?v=
 import { horseFinish, legalHorses, moveHorse, rollHorse } from './horse.js?v=3';
 import {
     cityManagement, cityTiles, validTrade, cityPurchasePrice, cityCanUseItem,
-    citySkillTargets, cityShopPrice, cityUnderdog, cityActiveSeat, cityCoreActions, coreCanShop, hasCityCore
+    citySkillTargets, cityShopPrice, cityUnderdog, cityActiveSeat, cityCoreActions, cityHauntedTurns, coreCanShop, hasCityCore
 } from './city.js?v=6';
-import { cityArsonist, cityCharacters, cityItems, cityUpgrades } from './city-roguelite.js';
+import { cityArsonist, cityBottomlessBagPrice, cityCharacters, cityItems, cityUpgrades } from './city-roguelite.js';
 
 const randomItem = items => items[Math.floor(Math.random() * items.length)];
 
@@ -226,9 +226,9 @@ function chooseCityRunAction(game, level) {
     const useCore = ({ id, value }) => ({ type: 'city-core', data: { core: id, value } });
     if (phase === 'core-choice') {
         const options = cityCoreActions(game, player.position);
-        const useful = options.find(({ id, value }) => id === 'la-chan-tien-thue' ||
+        const useful = options.find(({ id }) => id === 'la-chan-tien-thue' ||
             id === 'loi-thoat-hiem' && game.corePrompt.rent.amount >= Math.max(170, player.cash) ||
-            id === 'dung-dung-luc' && value === 0 || id === 'ket-tiet-kiem' && player.cash > 650);
+            id === 'ket-tiet-kiem' && player.cash > 650);
         return useCore(useful ?? options.find(({ id }) => id === 'skip'));
     }
     if (phase === 'character') return cityAction('character', randomItem([...cityCharacters.keys()]));
@@ -237,6 +237,8 @@ function chooseCityRunAction(game, level) {
     if (phase === 'reroll') return game.dice[0] + game.dice[1] <= 5 && game.dice[0] !== game.dice[1]
         ? cityAction('skill', 0) : cityAction('keep-roll');
     if (phase === 'shop') {
+        const bag = cityCoreActions(game, player.position).find(({ id }) => id === 'tui-khong-day');
+        if (bag && player.cash - cityBottomlessBagPrice >= 450) return useCore(bag);
         const useful = run.shop.find(id => cityItems[id].id !== 'refresh' && player.cash - cityShopPrice(game, id) >= 450);
         return useful !== undefined && personal.items.length < 2 && coreCanShop(player) ? cityAction('shop-buy', useful) : cityAction('shop-leave');
     }
@@ -245,7 +247,7 @@ function chooseCityRunAction(game, level) {
         if (cityCanUseItem(game, coupon, player.position)) return { type: 'item', data: { value: coupon, index: player.position } };
     }
     if (phase === 'debt' && player.cash < game.debt.amount) {
-        const aid = cityCoreActions(game, player.position).find(({ id }) => ['bao-lanh-khoan-thue', 'mo-kho-khan-cap'].includes(id));
+        const aid = cityCoreActions(game, player.position).find(({ id }) => id === 'mo-kho-khan-cap');
         if (aid) return useCore(aid);
         const bailout = personal.items.findIndex(id => cityItems[id].id === 'bailout');
         if (cityCanUseItem(game, bailout, player.position)) return { type: 'item', data: { value: bailout, index: player.position } };
@@ -284,9 +286,33 @@ function chooseCityRunAction(game, level) {
             if (source !== undefined) return useCore({ id: 'chon-lo-de-doi', value: source });
         }
     }
-    const core = candidates.flatMap(index => cityCoreActions(game, index)).find(({ id }) =>
-        ['von-quay-vong', 'tat-toan-som', 'chot-so-xanh', 'hop-dong-theo-su-kien',
-            'luoi-dien-qua-tai', 'khu-pho-tu-quan', 'ban-do-giao-thong', 'van-bai-cuoi', 'giay-phep-dac-cach'].includes(id));
+    const actions = candidates.flatMap(index => cityCoreActions(game, index));
+    const moveBuilding = actions.find(({ id, value }) => id === 'doi-cong-trinh' &&
+        cityTiles[value].rent > cityTiles[personal.cores.houseSource].rent);
+    if (moveBuilding) return useCore(moveBuilding);
+    const buildingSource = actions.find(({ id, value }) => id === 'house-source' && lots.some((lot, index) =>
+        lot?.owner === turn && cityTiles[index].kind === 'land' && !lot.mortgaged && !cityHauntedTurns(game, index) &&
+        lot.level < 5 && cityTiles[index].rent > cityTiles[value].rent));
+    if (buildingSource) return useCore(buildingSource);
+    if (!player.jail && personal.cores.stopSigns > 0) {
+        for (const [index, lot] of lots.entries()) {
+            if (lot?.owner !== turn || lot.mortgaged || !lot.level) continue;
+            if (!players.some((other, seat) => seat !== turn && !other.out && (index - other.position + cityTiles.length) % cityTiles.length === 7)) continue;
+            const sign = cityCoreActions(game, index).find(({ id }) => id === 'dung-dung-luc');
+            if (sign) return useCore(sign);
+        }
+    }
+    const voucherTarget = (player.position + 3) % cityTiles.length;
+    if (lots[voucherTarget]?.owner === null && player.cash - cityPurchasePrice(game, voucherTarget) >= 200) {
+        const voucher = actions.find(({ id }) => id === 've-di-qua-pho');
+        if (voucher) return useCore(voucher);
+    }
+    const trafficTarget = (player.position + 7) % cityTiles.length;
+    const traffic = cityCoreActions(game, trafficTarget).find(({ id }) => id === 'ban-do-giao-thong');
+    if (traffic) return useCore(traffic);
+    const core = actions.find(({ id }) =>
+        ['tat-toan-som', 'chot-so-xanh', 'hop-dong-theo-su-kien',
+            'luoi-dien-qua-tai', 'khu-pho-tu-quan', 'van-bai-cuoi', 'giay-phep-dac-cach'].includes(id));
     if (core) return useCore(core);
     for (const [slot, id] of personal.items.entries()) {
         if (['coupon', 'walk'].includes(cityItems[id].id)) continue;

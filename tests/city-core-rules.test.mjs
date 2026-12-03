@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { applyCityMove, cityActiveSeat, cityCoreActions, cityNetWorth, cityRent, cityRoomBridge, newCity, updateCityClock } from '../CaroXO/wwwroot/js/city.js';
-import { cityItems, cityUpgrades } from '../CaroXO/wwwroot/js/city-roguelite.js';
+import { advanceCityTurn, applyCityMove, cityActiveSeat, cityCoreActions, cityHasStopSign, coreItemCapacity, cityNetWorth, cityRent, cityRoomBridge, newCity, updateCityClock } from '../CaroXO/wwwroot/js/city.js';
+import { cityItems, cityMissions, cityUpgrades } from '../CaroXO/wwwroot/js/city-roguelite.js';
 
 const coreId = slug => cityUpgrades.findIndex(core => core.id === slug);
 function ready(...slugs) {
@@ -23,6 +23,18 @@ function play(game, action, data = {}, dice = []) {
 }
 const use = (game, core, value = 0) => play(game, 'city-core', { core, value });
 const roll = (game, a, b) => play(game, 'roll', {}, [a, b]);
+const hasAction = (game, id, selected = 0) => cityCoreActions(game, selected).some(action => action.id === id);
+function nextTurn(game) {
+    game.phase = 'end';
+    game.reroll = false;
+    assert.ok(advanceCityTurn(game));
+}
+function pickCore(game, slug) {
+    const id = coreId(slug);
+    game.phase = 'upgrade';
+    game.run.draft = { id: 5, round: 1, deadline: 2000, resume: 'roll', offers: [{ choices: [id], rolls: 0 }, null] };
+    play(game, 'upgrade', { value: id, draft: 5, rolls: 0 });
+}
 const own = (game, seat, ...indices) => indices.forEach(index => { game.lots[index].owner = seat; });
 function inviteVisit(game, seat, start, a, b) {
     game.turn = seat;
@@ -257,19 +269,25 @@ test('the deposit remains capital and matures after three turns; self-paid bail 
     assert.equal(jail.players[0].cash, 1347);
 });
 
-test('old-market sales and a paid reserve purchase work without widening the main inventory', () => {
+test('only a reserve core holder can buy and use the permanent fourth inventory slot', () => {
     const game = ready('cho-do-cu', 'tu-do-du-phong');
+    const player = game.players[0];
+    player.run.items = [0, 1, 2];
+    assert.equal(hasAction(game, 'tui-khong-day'), false);
     game.phase = 'shop';
-    game.players[0].run.items = [0, 1, 2];
     const item = game.run.shop[0];
+    assert.equal(applyCityMove(game, 'shop-buy', { value: item }, {}, 0, 1000), null);
+    const balance = player.cash;
+    use(game, 'tui-khong-day');
+    assert.equal(player.cash, balance - 150);
+    assert.equal(coreItemCapacity(player), 4);
+    assert.equal(hasAction(game, 'tui-khong-day'), false);
     play(game, 'shop-buy', { value: item });
-    assert.equal(game.players[0].run.items.length, 3);
-    assert.equal(game.players[0].run.cores.reserveItem, item);
-    const balance = game.players[0].cash;
+    assert.equal(player.run.items.length, 4);
     use(game, 'market-sell', 0);
-    assert.equal(game.players[0].cash, balance + 50);
-    assert.deepEqual(game.players[0].run.items, [1, 2, item]);
-    assert.equal(game.players[0].run.cores.reserveItem, undefined);
+    assert.deepEqual(player.run.items, [1, 2, item]);
+    game.turn = 1;
+    assert.equal(hasAction(game, 'tui-khong-day'), false);
 });
 
 test('the infrastructure core adds 50 to every active rail or utility rent', () => {
@@ -308,35 +326,63 @@ test('public rent marks and community construction apply only on actual payment'
     assert.equal(game.lots[1].level, 1);
 });
 
-test('a moved house satisfies even building and late liquidation gets 75%', () => {
-    const game = ready('doi-cong-trinh', 'phien-thanh-ly-cuoi');
-    own(game, 0, 1, 3);
-    game.lots[1].level = 1;
-    use(game, 'house-source', 1);
-    use(game, 'doi-cong-trinh', 3);
-    assert.deepEqual([game.lots[1].level, game.lots[3].level], [0, 1]);
-    use(game, 'phien-thanh-ly-cuoi', 3);
-    assert.equal(game.players[0].cash, 1522);
-    assert.equal(game.lots[3].level, 0);
+test('building moves unlock for every three GO crossings after acquisition and allow different color groups', () => {
+    const game = ready('phien-thanh-ly-cuoi');
+    const personal = game.players[0].run;
+    personal.laps = 2;
+    pickCore(game, 'doi-cong-trinh');
+    own(game, 0, 1, 6);
+    own(game, 1, 8);
+    game.lots[1].level = 2;
+    assert.equal(hasAction(game, 'house-source', 1), false);
+    for (let lap = 1; lap <= 6; lap++) {
+        game.decks.post = [7];
+        inviteVisit(game, 0, 39, 1, 2);
+        game.turn = 0;
+        game.phase = 'roll';
+        assert.equal(hasAction(game, 'house-source', 1), lap % 3 === 0);
+        if (lap % 3 !== 0) continue;
+        use(game, 'house-source', 1);
+        assert.equal(hasAction(game, 'doi-cong-trinh', 8), false);
+        use(game, 'doi-cong-trinh', 6);
+        assert.deepEqual([game.lots[1].level, game.lots[6].level], [2 - lap / 3, lap / 3]);
+        assert.equal(hasAction(game, 'house-source', 6), false);
+    }
+    const balance = game.players[0].cash;
+    use(game, 'phien-thanh-ly-cuoi', 6);
+    assert.equal(game.players[0].cash, balance + Math.floor(60 * .75));
 });
 
-test('rent aid and discarding a held item preserve payment to the property owner', () => {
+test('guarantee loans are capped at 300, have rising fees and cannot refinance themselves', () => {
     const game = ready('bao-lanh-khoan-thue', 'mo-kho-khan-cap');
+    const player = game.players[0];
     own(game, 1, 39);
     game.lots[39].level = 3;
-    game.players[0].cash = 0;
-    game.players[0].run.items = [cityItems.findIndex(item => item.id === 'policy')];
+    player.cash = 0;
     game.players[1].cash = 1;
-    game.players[0].position = 36;
-    roll(game, 1, 2);
+    player.run.bountyRound = game.run.round;
+    player.run.items = [cityItems.findIndex(item => item.id === 'policy')];
+    inviteVisit(game, 0, 36, 1, 2);
     assert.equal(game.phase, 'debt');
+    assert.equal(player.cash, 300);
     const full = game.debt.amount;
-    use(game, 'bao-lanh-khoan-thue');
     use(game, 'mo-kho-khan-cap');
-    game.players[0].cash = game.debt.amount;
+    player.cash = game.debt.amount;
     play(game, 'settle');
     assert.equal(game.players[1].cash, full + 1);
-    assert.equal(game.players[0].run.cores.rentLoan.amount, 170);
+    assert.deepEqual(player.run.cores.guaranteeLoans.map(loan => [loan.principal, loan.amount, loan.due]), [[300, 350, 3]]);
+    inviteVisit(game, 0, 1, 1, 2);
+    assert.deepEqual(player.run.cores.guaranteeLoans.map(loan => [loan.principal, loan.amount, loan.due]), [[300, 350, 3], [100, 200, 3]]);
+    assert.equal(player.cash, 0);
+    for (let turn = 0; turn < 3; turn++) nextTurn(game);
+    assert.equal(game.turn, 0);
+    assert.equal(game.phase, 'debt');
+    assert.equal(game.debt.amount, 350);
+    assert.equal(player.run.cores.guaranteeCount, 2);
+    assert.equal(player.cash, 0);
+    play(game, 'bankrupt');
+    assert.equal(player.out, true);
+    assert.equal(game.winner, 1);
 });
 
 test('an escape reduces the visitor bill and preserves owner rental income', () => {
@@ -352,18 +398,26 @@ test('an escape reduces the visitor bill and preserves owner rental income', () 
     assert.equal(game.players[1].cash, 1500 + full);
 });
 
-test('trade royalties are allocated only after rent and brokerage rewards are capped per pair', () => {
+test('brokerage pays core holders on each property trade and royalties still wait for rent', () => {
     const game = ready('doi-chu-giu-dong-tien', 'phi-moi-gioi');
     own(game, 0, 39);
-    const terms = { partner: 1, cash: 0, receiveCash: 120, lot: 39, receiveLot: -1, coreShare: 1 };
-    play(game, 'trade-offer', terms);
-    play(game, 'trade-answer', { value: 1 });
-    assert.equal(game.players[0].cash, 1660);
-    assert.equal(game.players[1].cash, 1420);
+    const accept = offer => {
+        play(game, 'trade-offer', { partner: 1, cash: 0, receiveCash: 0, lot: -1, receiveLot: -1, ...offer });
+        play(game, 'trade-answer', { value: 1 });
+    };
+    accept({ receiveCash: 120, lot: 39, coreShare: 1 });
+    assert.deepEqual(game.players.map(player => player.cash), [1672, 1380]);
     inviteVisit(game, 0, 36, 1, 2);
-    assert.equal(game.players[0].cash, 1622);
-    assert.equal(game.players[1].cash, 1458);
+    assert.deepEqual(game.players.map(player => player.cash), [1634, 1418]);
     assert.equal(game.lots[39].coreShare.count, 1);
+    game.turn = 0;
+    game.phase = 'roll';
+    own(game, 0, 3);
+    game.players[1].run.upgrades.push(coreId('phi-moi-gioi'));
+    accept({ lot: 3, receiveLot: 39, cash: 20 });
+    assert.deepEqual(game.players.map(player => player.cash), [1664, 1488]);
+    accept({ cash: 10 });
+    assert.deepEqual(game.players.map(player => player.cash), [1654, 1498]);
 });
 
 test('late offers hide unavailable debt, liquidation and inventory cores', () => {
@@ -376,85 +430,161 @@ test('late offers hide unavailable debt, liquidation and inventory cores', () =>
     assert.ok(cityCoreActions(game, 0).length === 0);
 });
 
-test('travel vouchers and the city pass offer separate and single-use movement', () => {
+test('rent vouchers start at 100, rise by 100 per voucher and unlock on a later turn', () => {
     const game = ready('ve-di-qua-pho', 'giay-thong-hanh-do-thi');
+    const player = game.players[0];
     game.decks.post = [1, 7];
     own(game, 1, 39);
     game.lots[39].level = 1;
     inviteVisit(game, 0, 36, 1, 2);
-    assert.equal(game.players[0].run.cores.walkPass, true);
     game.turn = 0;
     game.phase = 'roll';
+    assert.equal(hasAction(game, 've-di-qua-pho'), false);
+    player.run.turns++;
     use(game, 've-di-qua-pho');
-    assert.equal(game.players[0].position, 2);
-    assert.equal(game.players[0].run.cores.visitedPost, true);
+    assert.equal(player.position, 2);
+    assert.equal(player.run.cores.visitedPost, true);
+    assert.deepEqual(player.run.cores.walkPasses, []);
+    own(game, 1, 9);
+    game.lots[9].level = 2;
+    inviteVisit(game, 0, 6, 1, 2);
+    assert.equal(player.run.cores.walkPassCount, 1);
+    inviteVisit(game, 0, 36, 1, 2);
+    assert.equal(player.run.cores.walkPassCount, 2);
+    game.lots[39].level = 2;
+    inviteVisit(game, 0, 36, 1, 2);
+    assert.equal(player.run.cores.walkPassCount, 3);
     game.decks.chance = [7, 2];
     inviteVisit(game, 0, 4, 1, 2);
-    assert.equal(game.players[0].run.cores.visitedChance, true);
+    assert.equal(player.run.cores.visitedChance, true);
     inviteVisit(game, 0, 0, 1, 2);
     assert.equal(game.corePrompt.type, 'dice');
     use(game, 'giay-thong-hanh-do-thi', -1);
-    assert.equal(game.players[0].position, 2);
-    assert.equal(game.players[0].run.cores['giay-thong-hanh-do-thi'], true);
+    assert.equal(player.position, 2);
 });
 
-test('traffic and final forecasts reward the exact destination, and stopping sacrifices the extra roll', () => {
-    const game = ready('ban-do-giao-thong', 'van-bai-cuoi', 'dung-dung-luc');
-    game.players[0].position = 2;
+test('traffic forecasts unlock every three GO crossings and only the next dice stop counts', () => {
+    const game = ready('ban-do-giao-thong', 'van-bai-cuoi');
+    const player = game.players[0];
+    player.position = 2;
+    player.run.laps = 2;
+    assert.equal(hasAction(game, 'ban-do-giao-thong', 5), false);
+    player.run.laps++;
+    assert.equal(hasAction(game, 'ban-do-giao-thong', 3), false);
+    assert.equal(hasAction(game, 'ban-do-giao-thong', 15), false);
     use(game, 'ban-do-giao-thong', 5);
     roll(game, 1, 2);
-    assert.equal(game.players[0].cash, 1660);
+    assert.equal(player.cash, 1660);
     game.phase = 'roll';
+    assert.equal(hasAction(game, 'ban-do-giao-thong', 8), false);
     use(game, 'van-bai-cuoi', 1);
     roll(game, 3, 4);
-    assert.equal(game.players[0].position, 12);
-    assert.equal(game.players[0].cash, 1840);
+    assert.equal(player.position, 12);
+    assert.equal(player.cash, 1840);
     game.phase = 'roll';
-    roll(game, 1, 1);
-    use(game, 'dung-dung-luc', 0);
-    assert.equal(game.players[0].cash, 1940);
+    player.run.laps += 3;
+    use(game, 'ban-do-giao-thong', 16);
+    roll(game, 1, 2);
+    assert.equal(player.cash, 1840);
+    assert.equal(player.run.cores.forecast, undefined);
+});
+
+test('picking Dừng đúng lúc grants two signs that intercept any player once', () => {
+    const game = ready();
+    pickCore(game, 'dung-dung-luc');
+    assert.equal(game.players[0].run.cores.stopSigns, 2);
+    use(game, 'dung-dung-luc', 3);
+    assert.equal(hasAction(game, 'dung-dung-luc', 3), false);
+    use(game, 'dung-dung-luc', 6);
+    assert.equal(hasAction(game, 'dung-dung-luc', 7), false);
+    const first = roll(game, 2, 2);
+    assert.equal(first.position, 3);
+    assert.equal(game.doubles, 1);
     assert.equal(game.reroll, false);
+    assert.equal(cityHasStopSign(game, 3), false);
+    assert.equal(cityHasStopSign(game, 6), true);
+    inviteVisit(game, 1, 3, 2, 3);
+    assert.equal(game.players[1].position, 6);
+    assert.equal(cityHasStopSign(game, 6), false);
+    inviteVisit(game, 1, 3, 2, 3);
+    assert.equal(game.players[1].position, 8);
 });
 
-test('news and a building contract resolve against the announced round', () => {
+test('reporters see the scheduled event privately two rounds ahead and the public contract still works', () => {
     const game = ready('phong-vien-khu-pho', 'hop-dong-theo-su-kien');
-    game.run.warning = 0;
-    own(game, 0, 1, 3);
-    use(game, 'phong-vien-khu-pho', 0);
+    const view = seat => JSON.parse(cityRoomBridge('view', JSON.stringify([game, { seat }]))).run;
+    nextTurn(game);
+    nextTurn(game);
+    assert.equal(game.run.round, 2);
+    assert.equal(game.run.warning, null);
+    assert.equal(typeof view(0).nextWorld, 'number');
+    assert.equal(view(1).nextWorld, undefined);
+    game.run.nextWorld = 0;
+    nextTurn(game);
+    nextTurn(game);
+    assert.equal(view(1).warning, 0);
     use(game, 'hop-dong-theo-su-kien');
-    game.run.warning = null;
-    game.run.world = 0;
-    game.run.round++;
+    nextTurn(game);
+    nextTurn(game);
+    assert.equal(game.run.world, 0);
+    own(game, 0, 1, 3);
     play(game, 'manage', { index: 1, value: 'build' });
-    assert.equal(game.players[0].cash, 1500 + 200 - 21);
+    assert.equal(game.players[0].cash, 1500 + 100 - 21);
     play(game, 'manage', { index: 3, value: 'build' });
-    assert.equal(game.players[0].cash, 1500 + 200 - 42);
+    assert.equal(game.players[0].cash, 1500 + 100 - 42);
 });
 
-test('early payoff forgives only interest and a redeemed asset earns its holding bonus', () => {
+test('early payoff forgives only interest and Vốn quay vòng removes every redemption fee', () => {
     const game = ready('tat-toan-som', 'von-quay-vong');
-    own(game, 0, 1);
-    game.lots[1].mortgaged = true;
+    own(game, 0, 1, 6);
+    game.lots[1].mortgaged = game.lots[6].mortgaged = true;
     game.players[0].run.loan = { amount: 330, principal: 300, due: 8 };
     use(game, 'tat-toan-som', 0);
-    use(game, 'von-quay-vong', 1);
-    assert.equal(game.players[0].cash, 1160);
+    play(game, 'manage', { index: 1, value: 'redeem' });
+    play(game, 'manage', { index: 6, value: 'redeem' });
+    assert.equal(game.players[0].cash, 1500 - 300 - 40 - 60);
     assert.equal(game.players[0].run.loan, null);
     assert.equal(game.lots[1].mortgaged, false);
+    assert.equal(game.lots[6].mortgaged, false);
     for (let i = 0; i < 2; i++) inviteVisit(game, 1, 7, 1, 2);
-    assert.equal(game.players[0].cash, 1210);
+    assert.equal(game.players[0].cash, 1100);
 });
 
-test('an exchanged mission is distinct and adds its completion bonus', () => {
+test('every completed secret mission pays 200 extra and offers another mission', () => {
     const game = ready('dieu-tra-khu-pho');
-    game.players[0].run.missionChoices = [0, 1, 4];
-    use(game, 'dieu-tra-khu-pho');
-    const options = game.players[0].run.missionChoices;
-    assert.ok(options.every(id => ![0, 1, 4].includes(id)));
-    // Give the replacement mission a ready objective and check its common completion hook.
-    game.players[0].run.missionChoices = [6];
-    game.players[0].run.rents = 2000;
+    const player = game.players[0];
+    player.cash = 4000;
+    Object.assign(player.run, { missionChoices: [6], rents: 2000, pairs: 5, arrests: 3, trades: 3, laps: 5 });
+    own(game, 0, ...game.lots.flatMap((lot, index) => lot ? [index] : []));
+    for (const lot of game.lots) if (lot) lot.level = 2;
     play(game, 'mission', { value: 6 });
-    assert.equal(game.players[0].cash, 1560);
-    assert.ok(game.players[0].run.completed.includes(6));
+    assert.equal(player.cash, 4200);
+    assert.deepEqual(player.run.completed, [6]);
+    const next = player.run.missionChoices[0];
+    const bonus = cityMissions[next].cash ?? 0;
+    play(game, 'mission', { value: next });
+    assert.equal(player.cash, 4400 + bonus);
+    assert.deepEqual(player.run.completed, [6, next]);
+    assert.equal(player.run.missionChoices.length, 3);
+});
+
+test('mission investigators can take new objectives after completing the full set', () => {
+    const game = ready('dieu-tra-khu-pho');
+    const player = game.players[0];
+    player.run.completed = cityMissions.flatMap((_, id) => id === 4 ? [] : [id]);
+    player.run.missionChoices = [4];
+    player.run.pairs = 5;
+    play(game, 'mission', { value: 4 });
+    assert.equal(player.run.completed.length, cityMissions.length);
+    const next = player.run.missionChoices[0];
+    const mission = cityMissions[next];
+    player.run[mission.check] = mission.goal;
+    const balance = player.cash;
+    play(game, 'mission', { value: next });
+    assert.equal(player.cash, balance);
+    assert.equal(player.run.mission, next);
+    player.run[mission.check] += mission.goal;
+    play(game, 'trade-offer', { partner: 1, cash: 1, receiveCash: 0, lot: -1, receiveLot: -1 });
+    assert.equal(player.run.mission, null);
+    assert.equal(player.cash, balance + 200 + (mission.cash ?? 0));
 });

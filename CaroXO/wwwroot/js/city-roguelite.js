@@ -12,19 +12,19 @@ export const cityUpgrades = [
     ["canh-bac-cuoi-vong","Canh bạc cuối vòng",1,"purchase","Một lần, bỏ 200 khi qua Khởi hành để nhận 400 nếu mua được tài sản trước lần qua Khởi hành kế tiếp."],
     ["dat-cuoc-vao-khu-pho","Đặt cược vào khu phố",1,"rent","Trước khi tung, dự đoán chủ của lô còn trống, kể cả bạn. Đúng nhận 200. Giữ một dự đoán mỗi lúc. Nhóm đã bán hết đóng dự đoán."],
     ["khu-pho-tu-quan","Khu phố tự quản",2,"rent","Chọn một nhóm màu đủ bộ. Thu thuê trong ba lượt đối thủ khác nhau để nhận quyền xây miễn phí một nhà theo luật xây đều."],
-    ["doi-cong-trinh","Dời công trình",1,"build","Một lần, chuyển một nhà giữa hai lô cùng nhóm màu và vẫn giữ luật xây đều."],
+    ["doi-cong-trinh","Dời công trình",1,"build","Cứ qua Khởi hành 3 lần, nhận 1 lượt chuyển một cấp công trình từ lô đất của bạn sang lô đất khác của bạn, kể cả khác nhóm màu."],
     ["ha-tang-da-nganh","Hạ tầng đa ngành",1,"transit service","Khi sở hữu cả ga và trạm, cộng 50 tiền thuê mỗi lần đối thủ dừng tại ga hoặc trạm của bạn đang thu thuê."],
     ["luoi-dien-qua-tai","Lưới điện quá tải",2,"service","Một lần, đánh dấu trạm của mình. Lần thuê kế tiếp tăng 50%, tối đa +100. Sau đó trạm ngừng thu đến hết vòng lượt sau."],
-    ["ve-di-qua-pho","Vé đi qua phố",1,"guard","Một lần trả từ 100 tiền thuê, nhận vé đi ba ô thay cho lần tung trong một lượt sau."],
-    ["ban-do-giao-thong","Bản đồ giao thông",1,"double","Một lần, đánh dấu ô cách 2–12 bước. Dừng đúng ô ở lần tung kế tiếp nhận 160."],
-    ["dung-dung-luc","Dừng đúng lúc",1,"double","Một lần, đổi lượt tung thêm lấy 100 hoặc một vật phẩm giá thấp nếu túi còn chỗ."],
-    ["phong-vien-khu-pho","Phóng viên khu phố",1,"turn","Khi có báo trước sự kiện, đoán cả bàn xây hay thế chấp trước trong vòng đó. Đoán đúng nhận 100, tối đa hai lần."],
-    ["bao-lanh-khoan-thue","Bảo lãnh khoản thuê",1,"guard","Một lần, vay tối đa 150 phần thuê còn thiếu. Sau hai lượt của bạn, trả số đã vay +20."],
-    ["von-quay-vong","Vốn quay vòng",1,"start","Một lần, chuộc tài sản chỉ trả gốc. Giữ tài sản qua hai lượt của bạn mà không thế chấp lại nhận 50."],
+    ["ve-di-qua-pho","Vé đi qua phố",1,"guard","Trả đủ mức tiền thuê yêu cầu thì nhận 1 vé đi 3 ô thay cho lần tung ở lượt sau. Mức yêu cầu bắt đầu từ 100 và tăng thêm 100 sau mỗi lần nhận vé."],
+    ["ban-do-giao-thong","Bản đồ giao thông",1,"double","Cứ qua Khởi hành 3 lần, nhận 1 lượt đánh dấu một ô cách 2–12 bước phía trước. Nếu lần tung kế tiếp dừng đúng ô đó, nhận 160."],
+    ["dung-dung-luc","Dừng đúng lúc",1,"double","Khi chọn lõi, nhận 2 Biển bắt buộc dừng. Đặt biển lên ô đã chọn. Người đầu tiên đi tới hoặc đi qua ô đó, kể cả bạn, phải dừng lại. Biển dùng một lần. Tung đôi mà gặp biển thì mất lượt tung thêm."],
+    ["phong-vien-khu-pho","Phóng viên khu phố",1,"turn","Bạn được báo riêng tên và hiệu ứng của sự kiện sắp tới trước 2 vòng lượt. Có hiệu lực đến hết ván."],
+    ["bao-lanh-khoan-thue","Bảo lãnh khoản thuê",1,"guard","Khi thiếu tiền để thanh toán, ngân hàng tự cho vay phần thiếu, tối đa 300. Trả sau 2 lượt của bạn. Phí vay lần lượt là 50, 100, 150… Khoản vay này đến hạn mà bạn vẫn không trả được thì phá sản."],
+    ["von-quay-vong","Vốn quay vòng",1,"start","Mỗi lần chuộc tài sản, chỉ trả số tiền gốc nhận khi thế chấp. Có hiệu lực đến hết ván."],
     ["doi-chu-giu-dong-tien","Đổi chủ, giữ dòng tiền",2,"purchase","Một lần khi bán đất, nhận nửa hai khoản thuê thực thu kế tiếp, tổng cộng tối đa 120. Người mua thấy điều khoản."],
-    ["phi-moi-gioi","Phí môi giới",1,"purchase","Khi giao dịch có chuyển tài sản, hai bên nhận 40 mỗi người. Tối đa hai lần, mỗi đối tác một lần."],
-    ["dieu-tra-khu-pho","Điều tra khu phố",1,"chance","Khi chọn nhiệm vụ bí mật mới, đổi bộ nhiệm vụ một lần. Hoàn thành nhiệm vụ đã đổi nhận thêm 60."],
-    ["tu-do-du-phong","Tủ đồ dự phòng",1,"shop","Có thêm một ô dự phòng cho vật phẩm mua ở Công viên. Món này chuyển vào túi chính khi có chỗ."],
+    ["phi-moi-gioi","Phí môi giới",1,"purchase","Ngân hàng thưởng bạn 10% khi giao dịch có tài sản. Đổi hai tài sản thì tính trên tổng giá gốc. Nếu chỉ có một tài sản, cộng giá gốc và tiền hai bên chuyển. Giao dịch chỉ có tiền không nhận thưởng."],
+    ["dieu-tra-khu-pho","Điều tra khu phố",1,"chance","Mỗi lần hoàn thành nhiệm vụ bí mật, nhận thêm 200 và được chọn nhiệm vụ kế tiếp. Có hiệu lực đến hết ván."],
+    ["tu-do-du-phong","Tủ đồ dự phòng",1,"shop","Mở quyền mua Túi không đáy tại Công viên với giá 150. Mua một lần để mở vĩnh viễn ô vật phẩm thứ tư."],
     ["hop-dong-theo-su-kien","Hợp đồng theo sự kiện",2,"turn","Một lần, nhận hợp đồng trước khi sự kiện bắt đầu. Hoàn thành hành động được giao trong sự kiện để nhận 100."],
     ["giay-thong-hanh-do-thi","Giấy thông hành đô thị",2,"chance","Sau khi dừng ở cả Cơ hội và Khí vận, được đổi điểm dừng bằng xúc xắc một ô về trước hoặc sau, một lần."],
     ["loi-thoat-hiem","Lối thoát hiểm",3,"guard","Một lần khi sắp trả thuê, đi thẳng vào tù để ngân hàng bù tối đa 200. Bạn chịu phần còn lại."],
@@ -88,6 +88,8 @@ export const cityItems = [
     { id: 'policy', name: 'Bảo hiểm phá sản', price: 125, detail: 'Bật trước khi tung. Bảo hiểm chi tối đa 200 cho khoản thiếu kế tiếp.' }
 ];
 
+export const cityBottomlessBagPrice = 150;
+
 export const cityTraits = [
     { name: 'Mặt phố vàng', detail: 'Tăng 25% tiền thuê.', rent: 25 },
     { name: 'Quy hoạch tốt', detail: 'Giảm 25% chi phí xây.', build: 25 },
@@ -138,7 +140,7 @@ export function cityShuffle(game, choices) {
 }
 
 export function newCityRun(game) {
-    game.run = { round: 1, acted: [], world: null, warning: null, shop: [], deadline: null, stage: 0,
+    game.run = { round: 1, acted: [], world: null, warning: null, nextWorld: null, shop: [], deadline: null, stage: 0,
         nextDraft: 0, nextDraftAt: null, draft: null };
     for (const player of game.players) {
         player.run = { character: null, upgrades: [], items: [], cooldown: 0, turns: 0, pairs: 0, arrests: 0,
@@ -162,10 +164,11 @@ export function cityStat(game, seat, stat) {
     return passive + (cityWorlds[game.run.world]?.[stat] ?? 0);
 }
 
-export function missionOptions(game, player, exclude = []) {
+export function missionOptions(game, player, repeat = false) {
     const available = cityMissions.map((_, id) => id).filter(id => !player.run.completed.includes(id));
-    const fresh = cityShuffle(game, available.filter(id => !exclude.includes(id)));
-    player.run.missionChoices = [...fresh, ...cityShuffle(game, available.filter(id => exclude.includes(id)))].slice(0, 3);
+    const repeatable = repeat && !available.length ? cityMissions.flatMap((mission, id) =>
+        typeof player.run[mission.check] === 'number' ? [id] : []) : [];
+    player.run.missionChoices = cityShuffle(game, available.length ? available : repeatable).slice(0, 3);
 }
 
 export function draftOptions(game, seat, round, preferred, exclude = [], eligible = () => true) {

@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three/three.module.min.js';
 import { RoomEnvironment } from '../lib/three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from '../lib/three/addons/utils/BufferGeometryUtils.js';
-import { cityTiles, cityLabels, groupColors, cityHauntedTurns } from './city.js?v=6';
+import { cityTiles, cityLabels, groupColors, cityHauntedTurns, cityHasStopSign } from './city.js?v=6';
 import { cityMovement, cityPoint, citySideLength } from './city-layout.js?v=4';
 import { createCityModels, playerColors } from './city-3d-models.js?v=3';
 import { createCityEffects } from './city-effects.js?v=1';
@@ -60,7 +60,7 @@ function tileAtlas() {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
 
-    function paint(index, lot, haunted) {
+    function paint(index, lot, haunted, stopSign) {
         const tile = cityTiles[index];
         const owner = lot?.owner;
         const mortgaged = lot?.mortgaged;
@@ -84,6 +84,12 @@ function tileAtlas() {
         ctx.textAlign = 'right';
         ctx.font = 'bold 19px "Segoe UI", sans-serif';
         ctx.fillText(String(index + 1).padStart(2, '0'), 240, 27);
+        if (stopSign) {
+            ctx.fillStyle = '#9d272c';
+            ctx.fillRect(8, 8, 80, 26);
+            ctx.fillStyle = '#fff9e7';
+            ctx.fillText('DỪNG', 76, 28);
+        }
         ctx.fillStyle = '#21352d';
         ctx.textAlign = 'center';
         ctx.font = 'bold 34px "Segoe UI", sans-serif';
@@ -740,6 +746,9 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
                 const lot = game.lots[index];
                 const haunted = cityHauntedTurns(game, index) > 0;
                 const key = [lot?.owner, lot?.level, lot?.mortgaged, haunted].join('/');
+                const stopSign = cityHasStopSign(game, index);
+                if (key !== current.key || stopSign !== current.stopSign) atlas.paint(index, lot, haunted, stopSign);
+                current.stopSign = stopSign;
                 if (key === current.key) return;
                 const appeared = !fresh && lot?.owner != null &&
                     (!current.object || lot.level > current.level || lot.owner !== current.owner);
@@ -749,7 +758,6 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
                 current.key = key;
                 current.level = lot?.level;
                 current.owner = lot?.owner;
-                atlas.paint(index, lot, haunted);
                 shadowsDirty = true;
                 if (lot?.owner == null) return;
                 const offset = index % citySideLength;

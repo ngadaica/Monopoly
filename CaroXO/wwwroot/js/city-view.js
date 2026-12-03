@@ -1,4 +1,4 @@
-import { cityTiles, groupColors, cityHauntedTurns, cityHasStopSign } from './city.js?v=6';
+import { cityTiles, groupColors, cityHauntedTurns, cityHasStopSign, cityForeclosureIndex } from './city.js?v=6';
 import { cityMovement, cityPoint } from './city-layout.js?v=4';
 import { createCityAudio } from './city-audio.js?v=1';
 import { cityCharacters, cityWorlds } from './city-roguelite.js';
@@ -112,6 +112,7 @@ export function setupCityView(selectTile) {
                 return (seat + 1) + (character ? ' (' + character.name + ')' : '');
             });
             const label = cityTiles[index].name + (lot?.owner == null ? '' : ', chủ nhà ' + (lot.owner + 1)) +
+                (button.hasAttribute('data-foreclosure') ? ', đang đấu giá do hết hạn chuộc' : '') +
                 (cityHauntedTurns(gameState, index) ? ', bị ám, cấm xây' : '') +
                 (cityHasStopSign(gameState, index) ? ', có biển bắt buộc dừng' : '') +
                 (names.length ? ', quân ' + names.join(', ') : '');
@@ -126,11 +127,13 @@ export function setupCityView(selectTile) {
     }
 
     function renderFlatBoard() {
+        const foreclosure = cityForeclosureIndex(gameState);
         cells.forEach(({ button, name }, index) => {
             const label = cityTiles[index].name + (cityHasStopSign(gameState, index) ? ' · DỪNG' : '');
             if (name.textContent !== label) name.textContent = label;
             const lot = gameState.lots[index];
             button.setAttribute('aria-pressed', String(index === selected));
+            button.toggleAttribute('data-foreclosure', index === foreclosure);
             button.toggleAttribute('data-haunted', cityHauntedTurns(gameState, index) > 0);
             if (lot?.owner == null) button.removeAttribute('data-owner');
             else button.dataset.owner = String(lot.owner);
@@ -286,6 +289,11 @@ export function setupCityView(selectTile) {
                 clearTimeout(soundTimer);
                 diceResult.hidden = true;
             }
+        },
+        revealBoard() {
+            const board = stage.hidden ? flatView : viewport;
+            const { top, bottom } = board.getBoundingClientRect();
+            if (bottom <= 0 || top >= window.innerHeight) board.scrollIntoView({ block: 'center', behavior: 'instant' });
         },
         feedback({ dice, cue, arrivalCue }) {
             clearTimeout(soundTimer);

@@ -2,7 +2,8 @@ import { caroDirections, caroSize, onCaroBoard, winningLine } from './caro.js?v=
 import { horseFinish, legalHorses, moveHorse, rollHorse } from './horse.js?v=3';
 import {
     cityManagement, cityTiles, validTrade, cityPurchasePrice, cityCanUseItem,
-    citySkillTargets, cityShopPrice, cityUnderdog, cityActiveSeat, cityCoreActions, cityHauntedTurns, coreCanShop, hasCityCore
+    citySkillTargets, cityShopPrice, cityUnderdog, cityActiveSeat, cityCoreActions, cityHauntedTurns, coreCanShop, hasCityCore,
+    cityAuctionMinimum, cityDueMortgages, cityEvolutionDecision, cityCanUseEvolutionBuild
 } from './city.js?v=6';
 import { cityArsonist, cityBottomlessBagPrice, cityCharacters, cityItems, cityUpgrades } from './city-roguelite.js';
 
@@ -164,6 +165,14 @@ export function chooseCityAction(game, level, offer, seat = cityActiveSeat(game)
         const value = easy ? choices[0] : [...choices].sort((a, b) => cityUpgrades[b].rarity - cityUpgrades[a].rarity)[0];
         return { type: 'upgrade', data: { value, draft: draft.id, rolls } };
     }
+    if (game.evolutionPrompt) {
+        const { kind, price } = game.evolutionPrompt;
+        const options = cityEvolutionDecision(game).options;
+        const value = kind === 'gamble' ? Number(game.dice[0] + game.dice[1] <= 7) :
+            kind === 'parity' ? Number(Math.random() < .5) :
+            kind === 'bricks' && (price > 150 || players[seat].cash - price < 200) ? -1 : options[0].value;
+        return cityAction('evolution', value);
+    }
     if (offer) {
         if (!validTrade(game, offer)) return cityAction('trade-answer', 0);
         const seat = offer.partner;
@@ -178,10 +187,11 @@ export function chooseCityAction(game, level, offer, seat = cityActiveSeat(game)
         if (choice) return choice;
     }
     if (phase === 'auction') {
-        const { index, bid, current, floor, priorityBuyer } = game.auction;
+        const { index, bid, current, floor, priorityBuyer, foreclosure } = game.auction;
         if (bid < floor && priorityBuyer === current) return cityAction('bid', 0);
-        const price = Math.max(bid + 10, floor ?? 0);
-        const limit = hard ? cityValue(game, index, current) : cityTiles[index].price * (easy ? 0.45 : 0.8);
+        const price = Math.max(cityAuctionMinimum(game.auction), floor ?? 0);
+        const value = hard ? cityValue(game, index, current) : cityTiles[index].price * (easy ? 0.45 : 0.8);
+        const limit = Math.max(value, foreclosure ? cityTiles[index].price : 0);
         const reserve = hard ? cityReserve(game, current) : easy ? 0 : 100;
         return cityAction('bid', price <= Math.min(limit, players[current].cash - reserve) ? price : 0);
     }
@@ -190,6 +200,10 @@ export function chooseCityAction(game, level, offer, seat = cityActiveSeat(game)
         const reserve = hard ? cityReserve(game, turn) * price / cityValue(game, position, turn) : easy ? 0 : 100;
         const buy = cash - price >= reserve && (!easy || Math.random() < 0.65);
         return cityAction(buy ? 'buy' : 'auction');
+    }
+    if (phase === 'mortgage-due') {
+        const index = cityDueMortgages(game).find(index => cityManagement(game, index).redeem);
+        return index === undefined ? cityAction('finish-mortgage') : cityManage(index, 'redeem');
     }
     if (phase === 'debt') {
         if (cash >= game.debt.amount) return cityAction('settle');
@@ -203,6 +217,8 @@ export function chooseCityAction(game, level, offer, seat = cityActiveSeat(game)
         return assets.length ? cityManage(assets[0].index, assets[0].operation) : cityAction('bankrupt');
     }
     if (phase !== 'roll') return null;
+    const freeBuild = lots.findIndex((_, index) => cityCanUseEvolutionBuild(game, index));
+    if (freeBuild >= 0) return { type: 'evolution-build', data: { index: freeBuild } };
     if (jail && passes) return cityAction('jail', 1);
     const reserve = hard ? cityReserve(game, turn) : 250;
     if (jail && !easy && cash >= reserve + 50) return cityAction('jail', 0);

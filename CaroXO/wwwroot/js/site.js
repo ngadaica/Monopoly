@@ -2,11 +2,12 @@ import { newCaro, playCaro, undoCaro, caroSize } from './caro.js?v=2';
 import { newHorse, rollHorse, moveHorse, teamNames } from './horse.js?v=3';
 import {
     newCity, cityActiveSeat, cityPossessedSeat, advanceCityPossession, applyCityMove, updateCityClock, validTrade, cityTiles,
-    cityCanRollCore, cityCanPause, cityIsPaused, isCityPauseAction
+    cityCanRollCore, cityCanPause, cityIsPaused, isCityPauseAction, cityForeclosureIndex
 } from './city.js?v=6';
 import { setupCityCoreDialog } from './city-core-view.js';
 import { setupCityCharacterPicker } from './city-character-picker.js';
 import { cityArt } from './city-icons.js?v=2';
+import { cityCharacters, cityEvolutions } from './city-roguelite.js';
 import { setupStickers } from './stickers.js?v=3';
 import { setupCityView } from './city-view.js?v=10';
 import { renderCaro, renderHorse, renderCity, setupTradeForm, setupCityAssetList, dieFaces } from './boards.js?v=16';
@@ -20,6 +21,8 @@ import { chooseCaroMove, chooseHorseMove, chooseCityAction } from './board-compu
 import { cardGames, cardRules, shuffledDeck, computerCardMove } from './card-games.js';
 import { setupCardTableView } from './card-table-view.js';
 import { applyChessPause, chessIsPaused, chessSecondsLeft, expireChessTurn, isChessPauseAction, startChessTurn } from './chess-clock.js?v=2';
+
+const cityMortgageRule = 'Có thể chuộc tài sản thế chấp đến hết lượt qua Khởi hành lần thứ ba. Qua Khởi hành bằng kỹ năng không nhận thưởng cũng được tính. Tài sản chưa chuộc được đấu giá cho đối thủ từ giá gốc. Nếu không ai đặt giá hợp lệ, tài sản trở về ngân hàng.';
 
 const games = {
     ...cardGames,
@@ -42,8 +45,9 @@ const games = {
     'ty-phu': {
         title: 'Cờ tỷ phú', make: newCity,
         rules: [
-            'Mỗi người có 1.500 và nhận thêm 200 khi qua ô Khởi hành. Tung hai xúc xắc, mua tài sản hoặc đưa ra đấu giá. Dừng trên tài sản của đối thủ thì trả tiền thuê.',
+            'Mỗi người có 1.500 và nhận thêm 200 khi qua ô Khởi hành. Gặp ô trống, bạn có thể mua, đấu giá hoặc bỏ qua. Dừng trên tài sản của đối thủ thì trả tiền thuê.',
             'Sở hữu trọn một nhóm màu để xây nhà đều giữa các lô. Bốn nhà có thể nâng lên khách sạn. Chạm một ô để xem thông tin, xây, bán công trình, thế chấp hoặc chuộc lại.',
+            cityMortgageRule,
             'Có thể đề nghị đổi tiền và tài sản. Người nhận phải đồng ý. Nếu thiếu tiền trả nợ, hãy bán công trình, thế chấp hoặc giao dịch trước khi tuyên bố phá sản.',
             'Khi xử lý xong nước đi, lượt tự chuyển. Tung đôi được tung tiếp. Tung đôi ba lần liên tiếp hoặc gặp ô Vào trại sẽ vào nhà tạm giữ. Để ra, dùng thẻ, nộp 50 hoặc tung đôi. Sau ba lượt không ra đôi, phải nộp 50.',
             'Người trụ lại cuối cùng thắng. Cơ hội và Khí vận có 16 thẻ mỗi bộ. Lá đã xử lý về cuối bộ, trừ thẻ miễn phí ra tù được giữ cho đến khi dùng.'
@@ -54,7 +58,9 @@ const games = {
         rules: [
             'Chọn nhân vật và nhiệm vụ bí mật. Hoàn thành nhiệm vụ để nhận thưởng và được chọn nhiệm vụ mới ở lượt sau.',
             'Chọn một lõi trước khi tung lần đầu và ở phút 4, 10, 17, 25, 34. Mỗi lần có 30 giây, một lần Roll miễn phí và có thể dùng thêm một vé trong cả ván. Lõi được giữ đến hết ván.',
-            'Qua Khởi hành nhận 200. Pháp sư dịch chuyển bằng kỹ năng thì không nhận thưởng qua Khởi hành.',
+            'Sau khi cả bàn hoàn tất lần chọn lõi thứ ba, kỹ năng của từng nhân vật tự động tiến hóa.',
+            'Qua Khởi hành nhận 200. Pháp sư dịch chuyển bằng kỹ năng thì không nhận thưởng qua Khởi hành. Gặp ô trống, bạn có thể mua, đấu giá hoặc bỏ qua.',
+            cityMortgageRule,
             'Cứ ba vòng lượt có một sự kiện tác động toàn bàn, báo trước một vòng. Dừng ở Công viên để mua vật phẩm. Mỗi người mang tối đa ba món.',
             'Chọn lô đất của bạn để gắn một đặc tính với giá 130. Đặc tính đi theo lô đất khi đổi chủ.',
             'Người đứng cuối có tài sản ròng thấp hơn một nửa trung vị của đối thủ được thêm 50 khi qua Khởi hành và được vay cứu trợ một lần khi thiếu tiền. Dừng ở đất của người giàu nhất được thưởng 150 trước khi trả thuê, tối đa một lần mỗi vòng lượt.',
@@ -106,6 +112,8 @@ const chessPauseDecline = document.querySelector('#chess-pause-decline');
 const chessPauseStatus = document.querySelector('#chess-pause-status');
 const cityPauseButtons = document.querySelectorAll('[data-city-pause]');
 const cityCorePauseStatus = document.querySelector('#city-core-pause-status');
+const cityEvolutionDialog = document.querySelector('#city-evolution-dialog');
+const cityEvolutionList = document.querySelector('#city-evolution-list');
 const countInput = document.querySelector('#player-count');
 const settings = document.querySelector('#player-setting');
 const restart = document.querySelector('#restart');
@@ -150,6 +158,8 @@ let boardComputerTimer;
 let boardComputerReadyAt = 0;
 let chessClockTimer;
 let cityClockTimer;
+let cityForeclosureTimer;
+let cityForeclosureLot = null;
 let generation = 0;
 let diceOverlayTimer;
 let cityEventTimer;
@@ -158,6 +168,7 @@ let stickerReplyTimer;
 let stickerReplyIndex = 0;
 let cardRevealSeat = null;
 let citySecretsSeat = null;
+let cityEvolutionShown = false;
 let snapCity = false;
 const offline = new Map();
 const die = () => 1 + Math.floor(Math.random() * 6);
@@ -254,6 +265,8 @@ function resetGame(count, carryWinner = false) {
     clearTimeout(stickerReplyTimer);
     computerNotice = '';
     citySecretsSeat = null;
+    resetCityEvolutionNotice();
+    resetCityForeclosurePreview();
     snapCity = isCity();
     if (isCards()) {
         const winner = carryWinner && game?.variant === gameKey ? game.result?.winner ?? null : null;
@@ -287,7 +300,7 @@ function canAnswerChessDraw() {
 }
 
 function controlsAllowed() {
-    if (isCity() && (cityIsPaused(game) || game.run?.draft || cityPossessedSeat(game) !== null)) return false;
+    if (isCity() && (cityIsPaused(game) || game.run?.draft || cityForeclosureTimer !== undefined || cityPossessedSeat(game) !== null)) return false;
     if (isChess() && (game.result || chessIsPaused(game) || chessSecondsLeft(game, chessNow()) === 0)) return false;
     if (isCards()) {
         if (connection) return Boolean(connection.cardView && roomCanSend() && connection.member.seat === activeSeat());
@@ -372,7 +385,7 @@ function applyMove(type, data, roll, seat, chessAt = isChess() ? performance.now
 }
 
 function localMove(type, data, seat) {
-    const roll = ['roll', 'skill'].includes(type) ? { die: die(), secondDie: die() } : null;
+    const roll = ['roll', 'skill', 'evolution'].includes(type) ? { die: die(), secondDie: die() } : null;
     const feedback = applyMove(type, data, roll, seat);
     if (!feedback) return false;
     if (isCityPauseAction(type)) {
@@ -408,6 +421,7 @@ function submitCityCore(type, value) {
 function dispatch(type, data = {}) {
     const chessPauseAction = isChess() && isChessPauseAction(type);
     const answerChessDraw = isChess() && type === 'duel-answer';
+    if (type === 'bid' && cityForeclosureTimer !== undefined) return;
     if (answerChessDraw && !canAnswerChessDraw()) return;
     if (connection) {
         if (type === 'undo') return;
@@ -435,6 +449,7 @@ function stopComputer() {
 function boardComputerTurn() {
     if (isCity() && cityIsPaused(game)) return false;
     if (againstComputer && isCity() && game.run?.draft) return Boolean(game.run.draft.offers[computerSeat]);
+    if (isCity() && cityForeclosureTimer !== undefined) return false;
     if (isCity() && cityPossessedSeat(game) !== null) return false;
     return againstComputer && !isDuel() && !game.result && game.phase !== 'over' &&
         (isCards() ? activeSeat() !== 0 : activeSeat() === computerSeat);
@@ -637,6 +652,30 @@ function renderCityPauseControls() {
     }
 }
 
+function resetCityEvolutionNotice() {
+    cityEvolutionShown = false;
+    if (cityEvolutionDialog.open) cityEvolutionDialog.close();
+}
+
+function showCityEvolutionNotice() {
+    if (!game.run?.evolved || cityEvolutionShown || game.run.draft || game.phase === 'over') return;
+    cityEvolutionShown = true;
+    cityEvolutionList.replaceChildren(...game.players.flatMap(player => {
+        const character = cityCharacters[player.run.character];
+        const evolution = cityEvolutions[player.run.character];
+        if (!character || player.out) return [];
+        const item = document.createElement('li');
+        const title = document.createElement('strong');
+        const description = document.createElement('p');
+        title.textContent = character.name + ' · ' + evolution.name;
+        description.textContent = evolution.detail;
+        item.append(title, description);
+        return [item];
+    }));
+    cityEvolutionDialog.showModal();
+    cityEvolutionDialog.querySelector('h2').focus({ preventScroll: true });
+}
+
 for (const button of cityPauseButtons) button.addEventListener('click', () => {
     if (!isRoguelite() || !cityCanPause(game)) return;
     const type = cityIsPaused(game) ? 'city-resume' : 'city-pause';
@@ -645,14 +684,35 @@ for (const button of cityPauseButtons) button.addEventListener('click', () => {
     } else if (!roomTarget) localMove(type, {}, activeSeat());
 });
 
+function resetCityForeclosurePreview() {
+    clearTimeout(cityForeclosureTimer);
+    cityForeclosureTimer = undefined;
+    cityForeclosureLot = null;
+}
+
+function syncCityForeclosurePreview() {
+    const index = cityForeclosureIndex(game);
+    if (index === cityForeclosureLot) return false;
+    resetCityForeclosurePreview();
+    if (index === null) return false;
+    cityForeclosureLot = selected = index;
+    cityForeclosureTimer = setTimeout(() => {
+        cityForeclosureTimer = undefined;
+        draw();
+    }, 800);
+    return true;
+}
+
 function draw(feedback, snap = false) {
     if (isChess() && !connection && !roomTarget) expireChessTurn(game, chessNow());
     stickers.sync(gameKey, canSendSticker());
+    const showForeclosure = isCity() && syncCityForeclosurePreview();
     const allowed = controlsAllowed();
     renderCityPauseControls();
     const focused = document.activeElement;
     const focusAction = focused.closest('#board, #game-panel, #online-panel') && focused.dataset.action;
     const focusValue = focused.dataset.value;
+    const focusIndex = focused.dataset.index;
     const characterPhase = isRoguelite() && game.phase === 'character';
     const missionPhase = isRoguelite() && game.phase === 'mission';
     const preparingCity = characterPhase || missionPhase;
@@ -693,6 +753,7 @@ function draw(feedback, snap = false) {
         if (enteringMission) document.querySelector('#game-actions button:enabled')?.focus({ preventScroll: true });
         if (!preparingCity) {
             cityView.update(game, selected, feedback, snap || snapCity);
+            if (showForeclosure) cityView.revealBoard();
             snapCity = false;
         }
         if (tradeDialog.open) refreshAssetList?.(game);
@@ -701,6 +762,7 @@ function draw(feedback, snap = false) {
         cityCoreDialog.update(draft, draft?.offers[seat], sharedScreen ? seatName(seat) : '',
             !cityIsPaused(game) && (connection ? roomCanSend() : !roomTarget),
             cityCanRollCore(game, seat));
+        showCityEvolutionNotice();
         refreshCityClock();
     }
     if (connection) play.querySelector('[data-action="undo"]')?.remove();
@@ -714,7 +776,7 @@ function draw(feedback, snap = false) {
     if (inputWasFocused) onlinePanel.querySelector('#room-code')?.focus({ preventScroll: true });
     if (focusAction && !focused.isConnected) {
         const match = [...play.querySelectorAll('[data-action]')].find(button =>
-            button.dataset.action === focusAction && button.dataset.value === focusValue && !button.disabled);
+            button.dataset.action === focusAction && button.dataset.value === focusValue && button.dataset.index === focusIndex && !button.disabled);
         match?.focus({ preventScroll: true });
     }
 }
@@ -769,6 +831,10 @@ function connect(member) {
             if (snapshot?.state && cityRevision !== room.revision) {
                 snap = cityRevision === null || cityMatchRevision !== snapshot.matchRevision || room.revision > cityRevision + 1;
                 feedback = !snap && snapshot.hasMove ? snapshot.state.lastFeedback : null;
+                if (cityMatchRevision !== snapshot.matchRevision) {
+                    resetCityEvolutionNotice();
+                    resetCityForeclosurePreview();
+                }
                 game = snapshot.state;
                 cityRevision = room.revision;
                 cityMatchRevision = snapshot.matchRevision;
@@ -887,6 +953,8 @@ function showRoute() {
     clearTimeout(chessClockTimer);
     clearTimeout(cityClockTimer);
     cityCoreDialog.update();
+    resetCityEvolutionNotice();
+    resetCityForeclosurePreview();
     cityCharacterPicker.update();
     playGrid.hidden = false;
     playGrid.classList.remove('city-preparing');
@@ -1011,7 +1079,8 @@ play.addEventListener('click', async event => {
             return true;
         }, againstComputer);
     } else {
-        dispatch(type, type === 'manage' ? { value, index: selected } :
+        dispatch(type, type === 'evolution-build' ? { index: Number(button.dataset.index) } :
+            type === 'manage' ? { value, index: Number(button.dataset.index ?? selected) } :
             ['item', 'trait'].includes(type) ? { value: Number(value), index: selected } : value === undefined ? {} : { value: Number(value) });
     }
 });

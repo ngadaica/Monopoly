@@ -510,6 +510,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
 .city-flat-board button[data-owner] { box-shadow: inset 0 -3px #526d5e; }
 .city-flat-board button[aria-pressed="true"] { outline: 2px solid #f2c064; outline-offset: -2px; background: #fff0bb; }
 .city-flat-board button[data-haunted] { background: #e4d7ed; box-shadow: inset 0 -3px #694780; }
+.city-flat-board button[data-foreclosure] { outline: 3px solid #a05b0e; outline-offset: -3px; background: #ffe190; }
 .city-haunt-notice { color: #694780; font-weight: 700; }
 .city-flat-tokens { display: flex; justify-content: center; gap: 1px; }
 .city-flat-tokens > span { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; color: white; background: var(--piece); font-size: 9px; }
@@ -524,6 +525,9 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
 .tile-details h3, .auction-details h3 { font-size: 19px; }
 .tile-details .button { margin: 5px 4px 0 0; min-height: 36px; padding: 5px 8px; font-size: 12px; }
 .city-game-dialog { width: min(680px, calc(100% - 24px)); }
+.city-evolution-dialog ul { display: grid; gap: 12px; margin-block: 16px; padding: 0; list-style: none; }
+.city-evolution-dialog li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.city-evolution-dialog li p { margin: 4px 0 0; }
 .trade-form { display: grid; gap: 14px; margin-top: 14px; }
 .trade-form label, .trade-partner { display: grid; gap: 5px; font-size: 14px; font-weight: 700; }
 .city-game-dialog :is(select, input) {

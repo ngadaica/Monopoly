@@ -3,11 +3,12 @@ import { teamNames, horseTrack, homeTracks, bases, safeHorse, horseIndex, horseF
 import {
     cityTiles, cityLabels, cityRent, cityManagement, tradableCity, cityPurchasePrice,
     cityActiveSeat, cityPossessedSeat, cityHauntedTurns, citySkillTargets, cityCanUseItem, cityShopPrice, cityUnderdog,
-    cityCoreActions, cityCoreProgress, cityHasStopSign, coreCanShop, coreItemCapacity, hasCityCore, cityIsPaused
+    cityCoreActions, cityCoreProgress, cityHasStopSign, coreCanShop, coreItemCapacity, hasCityCore, cityIsPaused,
+    cityAuctionMinimum, cityDueMortgages, cityMortgagePassesLeft, cityEvolutionDecision, cityCanUseEvolutionBuild
 } from './city.js?v=6';
 import {
     cityCharacters, cityGhost, cityItems, cityMissions, cityUpgrades,
-    cityTraits, cityWorlds
+    cityTraits, cityWorlds, cityEvolutions
 } from './city-roguelite.js';
 import { cityIcon, cityArt, cityPlayerPieces } from './city-icons.js?v=2';
 
@@ -33,7 +34,9 @@ function renderStatus(title, text, finished = false) {
 
 const action = (type, label, options = {}) =>
     '<button type="button" class="button' + (options.light ? ' button-light' : '') + '" data-action="' + type + '"' +
-    (options.value === undefined ? '' : ' data-value="' + options.value + '"') + (options.disabled ? ' disabled' : '') + '>' + (options.icon ? cityIcon(options.icon) : '') + label + '</button>';
+    (options.value === undefined ? '' : ' data-value="' + options.value + '"') +
+    (options.index === undefined ? '' : ' data-index="' + options.index + '"') +
+    (options.disabled ? ' disabled' : '') + '>' + (options.icon ? cityIcon(options.icon) : '') + label + '</button>';
 
 export function dieFaces(values) {
     return values.map(value => {
@@ -155,6 +158,11 @@ function cityBuildingLabel(level) {
     return level === 5 ? 'Khách sạn' : level + ' nhà';
 }
 
+function cityMortgageLabel(lot) {
+    const remaining = cityMortgagePassesLeft(lot);
+    return remaining ? 'Thế chấp · Còn ' + remaining + ' lần qua Khởi hành' : 'Đến hạn chuộc';
+}
+
 const cityPlayerName = (seat, againstComputer) => againstComputer ? (seat === 0 ? 'Bạn' : 'Máy') : 'Người chơi ' + (seat + 1);
 
 const choiceLabel = (title, detail) => '<span><b>' + title + '</b><small>' + detail + '</small></span>';
@@ -165,6 +173,9 @@ function cityActions(game, allowed, tradeOffer, againstComputer, viewer, showSec
     const make = (name, label, options = {}) => action(name, label, { ...options, disabled: !allowed || options.disabled });
     const trade = ['roll', 'buy', 'end', 'debt'].includes(game.phase) ? make('trade', 'Đề nghị giao dịch', { light: true }) : '';
     const options = (title, content) => '<section class="city-run-choices"><h3>' + title + '</h3><div>' + content + '</div></section>';
+    const evolution = cityEvolutionDecision(game);
+    if (evolution) return options(evolution.title, '<p>' + evolution.detail + '</p>' +
+        evolution.options.map(({ value, label }) => make('evolution', label, { value, light: value === -1 })).join(''));
     switch (game.phase) {
         case 'character': return '';
         case 'mission':
@@ -190,18 +201,25 @@ function cityActions(game, allowed, tradeOffer, againstComputer, viewer, showSec
         case 'roll': return make('roll', 'Tung xúc xắc') + (player.jail ?
             make('jail', 'Nộp 50 để ra trại', { value: 0, light: true, disabled: player.cash < 50 }) +
             (player.passes ? make('jail', 'Dùng thẻ ra trại', { value: 1, light: true }) : '') : '') + trade +
+            (cityCanUseEvolutionBuild(game, selected) ? make('evolution-build', 'Xây miễn phí · Hàng xóm ký tên', { index: selected, light: true }) : '') +
             citySkillTargets(game, selected).map(value => make('skill',
-                player.run.character === 4 ? 'Trộm tiền · ' + cityPlayerName(value, againstComputer) :
+                player.run.character === 4 ? 'Trộm tối đa ' + cityCharacters[4].steal + ' · ' + cityPlayerName(value, againstComputer) :
                     player.run.character === cityGhost ? 'Nhập hồn · ' + cityPlayerName(value, againstComputer) + ' · 2 linh khí' :
-                        cityCharacters[player.run.character].skill,
+                        game.run.evolved && player.run.character === 3 ? 'Vay 500, trả 550 sau 5 lượt' : cityCharacters[player.run.character].skill,
                 { value, light: true })).join('');
         case 'buy': return make('buy', 'Mua · ' + number(cityPurchasePrice(game, player.position)), { icon: cityTiles[player.position].kind, disabled: player.cash < cityPurchasePrice(game, player.position) }) +
-            make('auction', 'Đưa ra đấu giá', { light: true }) + trade;
+            make('auction', 'Đưa ra đấu giá', { light: true }) + make('skip-buy', 'Bỏ qua ô này', { light: true }) + trade;
+        case 'mortgage-due': return options('Tài sản đến hạn chuộc', cityDueMortgages(game).map(index => {
+            const { redeem } = cityManagement(game, index);
+            const label = 'Chuộc ' + cityTiles[index].name + (redeem ? ' · ' + number(redeem) : ' · Không đủ tiền');
+            return make('manage', label, { value: 'redeem', light: true, disabled: !redeem, index });
+        }).join('') + make('finish-mortgage', 'Kết thúc lượt'));
         case 'auction': {
             const auction = game.auction;
-            const bid = auction.bid + 10;
+            const bid = cityAuctionMinimum(auction);
             const cash = game.players[auction.current].cash;
-            const floor = auction.floor ? '<p>Giá sàn ' + number(auction.floor) + (auction.priorityBuyer == null ? '' :
+            const floor = auction.foreclosure ? '<p>Hết hạn chuộc · Giá gốc ' + number(cityTiles[auction.index].price) + '</p>' :
+                auction.floor ? '<p>Giá sàn ' + number(auction.floor) + (auction.priorityBuyer == null ? '' :
                 ' · ' + cityPlayerName(auction.priorityBuyer, againstComputer) + ' được mua nếu giá chốt thấp hơn') + '</p>' : '';
             return '<div class="auction-details"><h3>Đấu giá · ' + cityTiles[auction.index].name + '</h3><p>Giá hiện tại ' +
                 number(auction.bid) + (auction.leader === null ? '' : ' · ' + cityPlayerName(auction.leader, againstComputer)) + '</p>' + floor + '</div>' +
@@ -221,7 +239,7 @@ function cityDetails(game, index, allowed, viewer) {
     const lot = game.lots[index];
     let detail = item.price ? 'Giá mua ' + number(cityPurchasePrice(game, index)) :
         game.run && item.kind === 'park' ? 'Cửa hàng vật phẩm' : cityLabels[item.kind];
-    if (lot?.owner != null) detail = lot.mortgaged ? 'Đang thế chấp' :
+    if (lot?.owner != null) detail = lot.mortgaged ? cityMortgageLabel(lot) :
         lot.frozenUntil > game.run?.round ? 'Tiền thuê đang đóng băng' :
             'Tiền thuê ' + number(cityRent(game, index)) + (lot.level ? ' · ' + cityBuildingLabel(lot.level) : '');
     const options = cityManagement(game, index);
@@ -235,6 +253,7 @@ function cityDetails(game, index, allowed, viewer) {
     const canAddTrait = game.run && game.phase === 'roll' && lot?.owner === game.turn && item.kind === 'land' && !lot.mortgaged && !trait;
     return '<section class="tile-details"><h3 tabindex="-1">' + tileIcon + item.name + '</h3>' + owner + '<p>' + detail + '</p>' +
         (trait ? '<p>' + trait.name + ' · ' + trait.detail + '</p>' : '') +
+        (lot?.brickProtected ? '<p><b>Công trình được bảo vệ.</b>' + (lot.brickDiscount ? ' Lần xây trả tiền tiếp theo giảm 50%.' : '') + '</p>' : '') +
         (game.players[viewer].run?.cores.forecast?.index === index ? '<p><b>Bản đồ giao thông</b> · Dừng đúng ô này ở lần tung tiếp theo để nhận 160.</p>' : '') +
         (cityHasStopSign(game, index) ? '<p><b>Biển bắt buộc dừng</b> · Người đi qua ô này phải dừng lại.</p>' : '') +
         (haunted ? '<p class="city-haunt-notice">Đất bị ám · Cấm xây, còn ' + haunted + ' lượt.</p>' : '') +
@@ -282,6 +301,7 @@ function cityRunInfo(game, viewer, selected, allowed, showSecrets, againstComput
     const player = game.players[viewer].run;
     const personalTurn = allowed && game.turn === viewer && !game.tradeOffer;
     const character = cityCharacters[player.character];
+    const evolution = run.evolved ? cityEvolutions[player.character] : null;
     const mission = cityMissions[player.mission];
     const progress = cityCoreProgress(game, viewer);
     const phase = game.phase;
@@ -297,7 +317,11 @@ function cityRunInfo(game, viewer, selected, allowed, showSecrets, againstComput
         (run.deadline && phase !== 'over' ? '<span id="city-match-clock" aria-label="Thời gian còn lại"></span>' : '') + '</div>' +
         (run.stage ? '<p>Áp lực cấp ' + run.stage + ' · tiền thuê ×' + [1, 1.15, 1.35, 1.55][run.stage] + ' · thuế +' + run.stage * 25 + '</p>' : '') +
         (character ? '<p><b>' + character.name + '</b> · ' + character.passive + '<br>' +
-            (player.cooldown ? 'Hồi kỹ năng sau ' + player.cooldown + ' lượt.' : character.skill + '.') + '</p>' : '') +
+            (player.cooldown ? 'Hồi kỹ năng sau ' + player.cooldown + ' lượt.' :
+                evolution && [3, 4].includes(player.character) ? 'Kỹ năng tiến hóa đã sẵn sàng.' : character.skill + '.') + '</p>' : '') +
+        (evolution ? '<details><summary>Kỹ năng tiến hóa · ' + evolution.name + '</summary><p>' + evolution.detail + '</p></details>' : '') +
+        (player.freeEvolutionBuilds ? '<p>Lượt xây miễn phí còn lại · ' + player.freeEvolutionBuilds + '</p>' : '') +
+        (run.evolutionMessage ? '<p>' + run.evolutionMessage + '</p>' : '') +
         (player.character === cityGhost ? '<p class="city-haunt-notice">Linh khí · ' + (player.spirit ?? 0) + '/3</p>' : '') +
         (player.loan ? '<p>Khoản vay ' + number(player.loan.amount) + ' · đến hạn sau ' + (player.loan.due - player.turns) + ' lượt.</p>' : '') +
         (player.insurance ? '<p>Bảo hiểm tiền thuê đang bật.</p>' : '') +
@@ -344,14 +368,14 @@ export function renderCity(game, selected, allowed, assetSeat, againstComputer, 
                 (game.turn === i && player.run.turns >= player.run.possession.turn ? 'Đang bị nhập' : 'Sắp bị nhập') + '</span>' : '') +
             '</small></div>' +
             '<strong>' + (player.out ? 'Phá sản' : number(player.cash)) + '</strong></div>';
-    }).join('') + '</div>' + cityRunInfo(game, assetSeat, selected, allowed, showSecrets, !sharedScreen);
-    const coreActions = allowed ? cityCoreActions(game, selected) : [];
+    }).join('') + '</div>' + cityRunInfo(game, assetSeat, selected, allowed && !game.evolutionPrompt, showSecrets, !sharedScreen);
+    const coreActions = allowed && !game.evolutionPrompt ? cityCoreActions(game, selected) : [];
     actions.innerHTML = cityActions(game, allowed, tradeOffer, againstComputer, assetSeat, showSecrets, selected) +
         (coreActions.length ? '<div class="city-core-actions" aria-label="Thao tác lõi">' + coreActions.map(({ id, label, value }) =>
             '<button class="button button-light" type="button" data-action="city-core" data-core-action="' + id +
             '" data-value="' + value + '">' + label + '</button>').join('') + '</div>' : '') +
         action('city-assets', 'Quản lý tài sản', { value: assetSeat, light: true });
-    extra.innerHTML = cityDetails(game, selected, allowed && !tradeOffer, assetSeat);
+    extra.innerHTML = cityDetails(game, selected, allowed && !tradeOffer && !game.evolutionPrompt, assetSeat);
 }
 
 function cityDialogHeader(title) {
@@ -445,7 +469,7 @@ export function setupCityAssetList(game, dialog, initialSeat, onSelect, againstC
         list.innerHTML = owned.length ? owned.map(index => {
             const tile = cityTiles[index];
             const lot = game.lots[index];
-            const state = lot.mortgaged ? 'Đang thế chấp' : lot.level ? cityBuildingLabel(lot.level) : 'Đang sở hữu';
+            const state = lot.mortgaged ? cityMortgageLabel(lot) : lot.level ? cityBuildingLabel(lot.level) : 'Đang sở hữu';
             return '<li><button type="button" data-lot="' + index + '"><span><b>' + tile.name + '</b><small>' + state +
                 '</small></span><span class="city-asset-rent">Thuê ' + number(cityRent(game, index)) + '</span></button></li>';
         }).join('') : '<li class="city-asset-empty">Người chơi chưa có tài sản.</li>';

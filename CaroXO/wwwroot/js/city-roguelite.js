@@ -50,13 +50,25 @@ export const cityCharacters = [
     { name: 'Kiến trúc sư', passive: 'Giảm 15% giá xây.', stat: 'build', amount: 15, skill: 'Xây miễn phí tại ô đất đang chọn', cooldown: 8 },
     { name: 'Kẻ đánh cược', passive: 'Nhận 30 khi tung đôi.', stat: 'double', amount: 30, skill: 'Tung lại và dùng kết quả mới', cooldown: 4 },
     { name: 'Chủ ngân hàng', passive: 'Nhận thêm 50 khi qua Khởi hành.', stat: 'start', amount: 50, skill: 'Vay 300, trả 330 sau 5 lượt', cooldown: 8 },
-    { name: 'Siêu trộm', passive: 'Giảm 10% tiền thuê phải trả.', stat: 'guard', amount: 10, skill: 'Lấy tối đa 100 từ đối thủ đã chọn', cooldown: 7 },
+    { name: 'Siêu trộm', passive: 'Giảm 10% tiền thuê phải trả.', stat: 'guard', amount: 10, skill: 'Lấy tối đa 70 từ đối thủ đã chọn', steal: 70, cooldown: 7 },
     { name: 'Pháp sư', passive: 'Nhận 25 mỗi lần rút Cơ hội.', stat: 'chance', amount: 25, skill: 'Dịch chuyển đến ô đã chọn trong 6 ô phía trước', cooldown: 6 },
     { name: 'Kẻ Phóng Hỏa', passive: 'Thu gom phế liệu · Nhận 50 tiền từ ngân hàng mỗi khi có người dùng thành công kỹ năng đặc biệt, kể cả bạn.', stat: 'scrap', amount: 50, skill: 'Hạ 1 cấp công trình trên đất đối thủ đang chọn', cooldown: 8 },
     { name: 'Hồn Ma Khu Phố', passive: 'Hút linh khí · Nhận 1 linh khí khi đối thủ đi qua hoặc dừng tại ô bạn đứng, tối đa 1 mỗi vòng và tích tối đa 3.', skill: 'Nhập hồn · Tốn 2 linh khí để máy điều khiển lượt kế tiếp của đối thủ. Đất bị máy dỡ công trình sẽ cấm xây trong 2 lượt tiếp theo', cooldown: 5 }
 ];
 
 export const cityGhost = 7;
+
+export const cityEvolutionDraft = 2;
+export const cityEvolutions = [
+    { name: 'Mua xong khoe ngay', detail: 'Sau mỗi lần mua đất bằng kỹ năng giảm giá, chọn một đối thủ. Nếu họ là người đầu tiên trả tiền thuê tại đó, ngân hàng thưởng bạn 70 và thưởng họ 35.' },
+    { name: 'Hàng xóm ký tên', detail: 'Mỗi lần xây nhà bằng kỹ năng, mời một đối thủ ký. Nếu đồng ý, họ nhận 70 từ ngân hàng. Lần đầu họ trả thuê tại đó, họ trả thêm 70 và bạn nhận một lượt xây nhà miễn phí.' },
+    { name: 'Nói trước bước có qua?', detail: 'Mỗi lần dùng kỹ năng tung lại, bạn có thể đoán tổng xúc xắc mới cao hơn hay thấp hơn tổng cũ. Đúng nhận 70, sai hoặc bằng nhau mất tối đa 20.' },
+    { name: 'Trả góp lấy tiếng', detail: 'Vay 500 bằng kỹ năng và trả 550 sau 5 lượt riêng.' },
+    { name: 'Bắt quả tang', detail: 'Nạn nhân có thể nhận mất tối đa 70 ngay hoặc thách bạn đoán chẵn lẻ của lần tung đầu ở lượt kế tiếp của họ. Đoán đúng lấy tối đa 70 từ họ. Đoán sai không lấy được tiền.' },
+    { name: 'Dịch chuyển có khán giả', detail: 'Khi chọn dịch chuyển tới Cơ hội hoặc Khí vận, công khai ô đích. Một đối thủ được đoán lá bài có làm bạn đổi vị trí hay không. Đúng thì họ nhận 50 từ ngân hàng, sai thì bạn nhận 50.' },
+    { name: 'Bán gạch tại chỗ', detail: 'Sau mỗi lần hạ cấp công trình, chào bán gạch cho chủ đất với giá ngẫu nhiên từ 1 đến 1.000. Nếu mua, lần xây trả tiền tiếp theo trên ô đó giảm 50% và ô đất được bảo vệ vĩnh viễn khỏi hạ cấp do đối thủ hoặc sự kiện.' },
+    { name: 'Tiền diễn xuất', detail: 'Mỗi lần nhập hồn, nạn nhân đoán hành động đầu tiên của máy là tung xúc xắc hay việc khác. Đúng thì họ nhận 50 từ ngân hàng. Sai thì bạn nhận 50 và thêm 1 linh khí, tối đa 3.' }
+];
 
 export const cityWorlds = [
     { name: 'Lễ hội xây dựng', detail: 'Giảm 30% giá xây.', build: 30 },

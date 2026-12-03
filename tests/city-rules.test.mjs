@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
     advanceCityPossession, advanceCityTurn, applyCityMove, cityActiveSeat, cityCoreActions, cityHauntedTurns, cityManagement,
     cityPossessedSeat, cityRoomBridge, citySkillTargets, cityTiles, newCity, rollCity,
-    leaveCityJail, settleCity, tradeCity, updateCityClock, cityNetWorth
+    leaveCityJail, settleCity, tradeCity, updateCityClock, cityNetWorth, cityMortgagePassesLeft, manageCity
 } from '../CaroXO/wwwroot/js/city.js';
 import { cityDecks, rogueCards } from '../CaroXO/wwwroot/js/city-cards.js';
 import { cityArsonist, cityGhost, cityCharacters, cityDraftDuration, cityDraftMinutes, cityDuration, cityItems, cityStat, cityUpgrades, cityWorlds, draftOptions } from '../CaroXO/wwwroot/js/city-roguelite.js';
@@ -27,6 +27,144 @@ function startRun(characters = [0, 1], keepDraft = false) {
     }
     return game;
 }
+
+function passStart(game) {
+    game.players[game.turn].position = 37;
+    assert.ok(applyCityMove(game, 'roll', {}, { dice: [1, 2] }, game.turn, 0));
+}
+
+function returnToTurn(game, seat) {
+    while (game.turn !== seat) {
+        game.phase = 'end';
+        assert.ok(advanceCityTurn(game));
+    }
+}
+
+test('mortgages count only the owner’s GO crossings and can be redeemed with the third payout', () => {
+    const game = newCity(2);
+    const lot = game.lots[1];
+    lot.owner = 0;
+    assert.ok(manageCity(game, 1, 'mortgage'));
+    game.phase = 'end';
+    advanceCityTurn(game);
+    passStart(game);
+    assert.equal(cityMortgagePassesLeft(lot), 3);
+    for (const remaining of [2, 1]) {
+        passStart(game);
+        assert.equal(cityMortgagePassesLeft(lot), remaining);
+        assert.equal(game.auction, null);
+        returnToTurn(game, 0);
+    }
+    game.players[0].cash = 0;
+    passStart(game);
+    assert.equal(game.phase, 'mortgage-due');
+    assert.equal(game.players[0].cash, 200);
+    const { redeem } = cityManagement(game, 1);
+    assert.ok(applyCityMove(game, 'manage', { index: 1, value: 'redeem' }, {}, 0, 0));
+    assert.equal(game.players[0].cash, 200 - redeem);
+    assert.equal(lot.owner, 0);
+    assert.equal(lot.mortgaged, false);
+    assert.equal(lot.mortgagePassesLeft, undefined);
+    assert.equal(game.phase, 'roll');
+    assert.equal(game.turn, 1);
+});
+
+test('expired mortgages auction in order at original prices and unsold lots can be bought or skipped', () => {
+    let game = newCity(4);
+    game.players[3].out = true;
+    for (const index of [1, 3]) {
+        game.lots[index].owner = 0;
+        assert.ok(manageCity(game, index, 'mortgage'));
+    }
+    for (let pass = 0; pass < 3; pass++) {
+        returnToTurn(game, 0);
+        passStart(game);
+    }
+    assert.equal(game.phase, 'mortgage-due');
+    const submit = (type, data, seat) => cityRoomBridge('play', JSON.stringify([game, { type, data, roll: {}, seat, now: 0 }]));
+    game = JSON.parse(submit('finish-mortgage', {}, 0));
+    assert.equal(game.auction.index, 1);
+    assert.deepEqual(game.auction.bidders, [1, 2]);
+    const price = cityTiles[1].price;
+    assert.equal(submit('bid', { value: price }, 0), '');
+    assert.equal(submit('bid', { value: price - 1 }, 1), '');
+    const cash = game.players[1].cash;
+    game = JSON.parse(submit('bid', { value: price }, 1));
+    game = JSON.parse(submit('bid', { value: 0 }, 2));
+    assert.equal(game.lots[1].owner, 1);
+    assert.equal(game.players[1].cash, cash - price);
+    assert.equal(game.auction.index, 3);
+    game = JSON.parse(submit('bid', { value: 0 }, 1));
+    game = JSON.parse(submit('bid', { value: 0 }, 2));
+    assert.equal(game.lots[3].owner, null);
+    assert.equal(game.lots[3].mortgaged, false);
+    assert.equal(game.phase, 'roll');
+    assert.equal(game.turn, 1);
+    assert.ok(applyCityMove(game, 'roll', {}, { dice: [1, 2] }, 1, 0));
+    assert.equal(game.phase, 'buy');
+    game = JSON.parse(submit('skip-buy', {}, 1));
+    assert.equal(game.lots[3].owner, null);
+    assert.equal(game.auction, null);
+    assert.equal(game.turn, 2);
+    assert.ok(applyCityMove(game, 'roll', {}, { dice: [1, 2] }, 2, 0));
+    assert.equal(JSON.parse(submit('buy', {}, 2)).lots[3].owner, 2);
+});
+
+test('a mage crossing GO without pay can trigger the final redemption choice', () => {
+    const game = startRun([5, 1]);
+    const lot = game.lots[39];
+    lot.owner = 0;
+    assert.ok(manageCity(game, 39, 'mortgage'));
+    for (const remaining of [2, 1]) {
+        passStart(game);
+        assert.equal(cityMortgagePassesLeft(lot), remaining);
+        returnToTurn(game, 0);
+    }
+    game.players[0].position = 38;
+    const cash = game.players[0].cash;
+    assert.ok(applyCityMove(game, 'skill', { value: 0 }, {}, 0, 0));
+    assert.equal(cityMortgagePassesLeft(lot), 0);
+    assert.equal(game.players[0].cash, cash);
+    assert.equal(game.phase, 'mortgage-due');
+    assert.ok(cityManagement(game, 39).redeem);
+    assert.ok(applyCityMove(game, 'finish-mortgage', {}, {}, 0, 0));
+    assert.equal(game.phase, 'auction');
+    assert.equal(chooseCityAction(game, 'easy', null, 1).data.value, cityTiles[39].price);
+    assert.ok(applyCityMove(game, 'bid', { value: cityTiles[39].price }, {}, 1, 0));
+    assert.equal(game.phase, 'roll');
+    assert.equal(game.turn, 1);
+    assert.equal(lot.owner, 1);
+});
+
+test('an owner who cannot redeem goes straight to auction', () => {
+    const broke = newCity(2);
+    broke.lots[39].owner = 0;
+    assert.ok(manageCity(broke, 39, 'mortgage'));
+    broke.lots[39].mortgagePassesLeft = 0;
+    broke.players[0].cash = 0;
+    broke.phase = 'end';
+    assert.ok(advanceCityTurn(broke));
+    assert.equal(broke.phase, 'auction');
+});
+
+test('the thief takes up to 70 and recovers the skill after seven personal turns', () => {
+    const game = startRun([4, 1]);
+    const cash = game.players.map(player => player.cash);
+    assert.ok(applyCityMove(game, 'skill', { value: 1 }, {}, 0, 0));
+    assert.deepEqual(game.players.map(player => player.cash), [cash[0] + 70, cash[1] - 70]);
+    for (let turn = 0; turn < 7; turn++) {
+        assert.equal(game.players[0].run.cooldown, 7 - turn);
+        assert.equal(applyCityMove(game, 'skill', { value: 1 }, {}, 0, 0), null);
+        game.phase = 'end';
+        advanceCityTurn(game);
+        returnToTurn(game, 0);
+    }
+    game.players[1].cash = 35;
+    const before = game.players[0].cash;
+    assert.ok(applyCityMove(game, 'skill', { value: 1 }, {}, 0, 0));
+    assert.equal(game.players[0].cash, before + 35);
+    assert.equal(game.players[1].cash, 0);
+});
 
 test('pausing a Roguelite room freezes the match and core selection until resume', () => {
     let game = startRun();

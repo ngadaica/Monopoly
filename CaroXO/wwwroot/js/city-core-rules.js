@@ -624,7 +624,7 @@ export function applyCityCoreAction(game, id, value, api) {
             const price = api.buildPrice(game, value);
             state.installment = { amount: price + 25, principal: price, due: turns + 2, label: 'công trình trả góp' };
             state.installmentRound = game.run.round;
-            api.build(game, value);
+            api.build(game, value, true);
             break;
         }
         case lotPrediction:

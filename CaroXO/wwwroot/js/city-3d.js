@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three/three.module.min.js';
 import { RoomEnvironment } from '../lib/three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from '../lib/three/addons/utils/BufferGeometryUtils.js';
-import { cityTiles, cityLabels, groupColors, cityHauntedTurns, cityHasStopSign } from './city.js?v=6';
+import { cityTiles, cityLabels, groupColors, cityHauntedTurns, cityHasStopSign, cityForeclosureIndex } from './city.js?v=6';
 import { cityMovement, cityPoint, citySideLength } from './city-layout.js?v=4';
 import { createCityModels, playerColors } from './city-3d-models.js?v=3';
 import { createCityEffects } from './city-effects.js?v=1';
@@ -179,6 +179,7 @@ function createFloor(scene) {
 export function mountCityScene(viewport, { onTile: select, onFailure, onMovement, settings }) {
     const canvas = viewport.querySelector('canvas');
     const tileHint = viewport.querySelector('.city-hover-tile');
+    const boardLabel = canvas.getAttribute('aria-label');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -245,7 +246,12 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
     outlineBox.dispose();
     const highlightMaterial = new THREE.LineBasicMaterial({ color: 0xf2b541, toneMapped: false });
     const highlight = new THREE.LineSegments(highlightGeometry, highlightMaterial);
-    scene.add(highlight);
+    const foreclosureGeometry = new THREE.RingGeometry((spacing - .2) / Math.SQRT2, (spacing + .035) / Math.SQRT2, 4, 1, Math.PI / 4);
+    foreclosureGeometry.rotateX(-Math.PI / 2);
+    const foreclosureMaterial = new THREE.MeshBasicMaterial({ color: 0xffbd35, toneMapped: false });
+    const foreclosureHighlight = new THREE.Mesh(foreclosureGeometry, foreclosureMaterial);
+    foreclosureHighlight.visible = false;
+    scene.add(highlight, foreclosureHighlight);
     const structures = points.map(() => ({ key: '', object: null, entrance: null }));
     const pawns = playerColors.map((_, seat) => {
         const object = new THREE.Group();
@@ -276,6 +282,8 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
     let initialized = false;
     let moveFocus = null;
     let eventFocus = null;
+    let foreclosureIndex = null;
+    let foreclosureFocus = null;
     let pendingCoins = null;
     let angle = baseAngle;
     let cameraView = 'player';
@@ -381,7 +389,9 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
         const following = Boolean(followed?.object.visible);
         const tracking = !following && automatic && moveFocus !== null;
         const event = !following && automatic && eventFocus && now >= (eventFocus.start ?? 0) ? eventFocus : null;
-        if (following) {
+        if (foreclosureFocus) {
+            desiredFocus.copy(points[foreclosureIndex]);
+        } else if (following) {
             desiredFocus.copy(followed.object.position);
             desiredFocus.y = .17;
         } else if (tracking || event) {
@@ -390,7 +400,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
         } else {
             desiredFocus.copy(overview).add(pan);
         }
-        const targetZoom = tracking ? Math.max(zoom, 1.28) : event ? Math.max(zoom, event.zoom) : zoom;
+        const targetZoom = foreclosureFocus?.zoom ?? (tracking ? Math.max(zoom, 1.28) : event ? Math.max(zoom, event.zoom) : zoom);
         const easing = reducedMotion.matches ? 1 : 1 - Math.exp(-dt / 112);
         const turning = reducedMotion.matches ? 1 : 1 - Math.exp(-dt / 150);
         focus.lerp(desiredFocus, easing);
@@ -478,12 +488,15 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
         if (disposed) return;
         disposed = true;
         tileHint.hidden = true;
+        canvas.setAttribute('aria-label', boardLabel);
         cancelAnimationFrame(frame);
         clearTimeout(idleTimer);
         controls.abort();
         resizeObserver.disconnect();
         highlightGeometry.dispose();
         highlightMaterial.dispose();
+        foreclosureGeometry.dispose();
+        foreclosureMaterial.dispose();
         turnRingGeometry.dispose();
         turnRingMaterial.dispose();
         sun.shadow.dispose();
@@ -520,6 +533,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
     function setView(name) {
         const preset = cameraViews[name];
         if (!preset) return;
+        foreclosureFocus = null;
         cameraView = name;
         angle = nearestSide();
         elevation = preset.elevation;
@@ -541,7 +555,9 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
     function adjustView(yaw, tilt, scale) {
         angle = yaw;
         elevation = THREE.MathUtils.clamp(tilt, minElevation, maxElevation);
-        zoom = THREE.MathUtils.clamp(scale, .68, 3.4);
+        const nextZoom = THREE.MathUtils.clamp(scale, .68, 3.4);
+        if (foreclosureFocus) foreclosureFocus.zoom = nextZoom;
+        else zoom = nextZoom;
         manualCamera = true;
         eventFocus = null;
         tileHint.hidden = true;
@@ -557,13 +573,19 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
 
     const panRight = new THREE.Vector3();
     const panForward = new THREE.Vector3();
+    const cameraZoom = () => foreclosureFocus?.zoom ?? zoom;
+
     function panBy(dx, dy) {
         const height = canvas.clientHeight || 1;
         const unit = (camera.top - camera.bottom) / displayedZoom / height;
         panRight.set(Math.cos(shownAngle), 0, -Math.sin(shownAngle));
         panForward.set(-Math.sin(shownAngle), 0, -Math.cos(shownAngle));
         // The settled pan target starts from the current focus so a following view hands over smoothly.
-        if (cameraView === 'player') pan.copy(focus).sub(overview).setY(0);
+        if (cameraView === 'player' || foreclosureFocus) pan.copy(focus).sub(overview).setY(0);
+        if (foreclosureFocus) {
+            zoom = foreclosureFocus.zoom;
+            foreclosureFocus = null;
+        }
         pan.addScaledVector(panRight, -dx * unit).addScaledVector(panForward, dy * unit / Math.max(.35, Math.sin(shownElevation)));
         const limit = boardWidth * .55;
         pan.x = THREE.MathUtils.clamp(pan.x, -limit, limit);
@@ -586,8 +608,8 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
         if (button.dataset.cameraView) setView(button.dataset.cameraView);
         else if (button.dataset.camera === 'left') rotateSide(-1);
         else if (button.dataset.camera === 'right') rotateSide(1);
-        else if (button.dataset.camera === 'in') adjustView(angle, elevation, zoom * 1.22);
-        else if (button.dataset.camera === 'out') adjustView(angle, elevation, zoom / 1.22);
+        else if (button.dataset.camera === 'in') adjustView(angle, elevation, cameraZoom() * 1.22);
+        else if (button.dataset.camera === 'out') adjustView(angle, elevation, cameraZoom() / 1.22);
     }, eventOptions);
     markView();
 
@@ -598,7 +620,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
             touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
             if (touches.size === 2) {
                 pointer = null;
-                pinch = { ...touchSpread(), zoom };
+                pinch = { ...touchSpread(), zoom: cameraZoom() };
                 canvas.setPointerCapture(event.pointerId);
                 return;
             }
@@ -638,7 +660,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
             } else {
                 const elapsed = Math.max(1, event.timeStamp - pointer.lastTime);
                 pointer.velocity = -(event.clientX - pointer.lastX) * .008 / elapsed;
-                adjustView(pointer.angle - dx * .008, pointer.elevation + dy * .007, zoom);
+                adjustView(pointer.angle - dx * .008, pointer.elevation + dy * .007, cameraZoom());
                 leaveView(true);
             }
         }
@@ -675,7 +697,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
         event.preventDefault();
         const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
         const delta = THREE.MathUtils.clamp(event.deltaY * unit, -220, 220);
-        adjustView(angle, elevation, zoom * Math.exp(-delta * .002));
+        adjustView(angle, elevation, cameraZoom() * Math.exp(-delta * .002));
     }, { ...eventOptions, passive: false });
     canvas.addEventListener('keydown', event => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -705,7 +727,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
         if (!Object.hasOwn(adjustments, key)) return;
         event.preventDefault();
         const [yaw, tilt, scale] = adjustments[key];
-        adjustView(angle + yaw, elevation + tilt, zoom * scale);
+        adjustView(angle + yaw, elevation + tilt, cameraZoom() * scale);
         if (yaw || tilt) leaveView(true);
     }, eventOptions);
     canvas.addEventListener('webglcontextlost', event => {
@@ -738,9 +760,24 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
                 celebrateAt = Infinity;
             }
             if (freshTravel?.length || feedback?.dice || feedback?.focus != null) manualCamera = false;
+            const nextForeclosure = cityForeclosureIndex(game);
+            if (nextForeclosure !== foreclosureIndex) {
+                foreclosureIndex = nextForeclosure;
+                foreclosureHighlight.visible = foreclosureIndex !== null;
+                canvas.setAttribute('aria-label', foreclosureIndex === null ? boardLabel :
+                    boardLabel + ' · Đấu giá tài sản hết hạn chuộc: ' + cityTiles[foreclosureIndex].name);
+                foreclosureFocus = null;
+                if (foreclosureIndex !== null) {
+                    foreclosureFocus = { zoom: cameraViews.player.zoom };
+                    spin = 0;
+                    foreclosureHighlight.position.copy(points[foreclosureIndex]);
+                    foreclosureHighlight.position.y += .034;
+                }
+            }
             const now = performance.now();
             const diceDelay = feedback?.dice?.length === 2 ? effects.roll(feedback.dice, now, reducedMotion.matches) : 0;
             const changedLots = [];
+            highlight.visible = selected !== foreclosureIndex;
             highlight.position.copy(points[selected]).add(new THREE.Vector3(0, .017, 0));
             structures.forEach((current, index) => {
                 const lot = game.lots[index];

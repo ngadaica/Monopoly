@@ -749,9 +749,29 @@ export function cityUnderdog(game, seat) {
     return net < median / 2 && net < others[0];
 }
 
+export const cityIsPaused = game => game.run?.pausedAt != null;
+export const cityCanPause = game => game.phase !== 'over' && Boolean(game.run?.draft || game.run?.deadline != null);
+export const isCityPauseAction = type => type === 'city-pause' || type === 'city-resume';
+
+function changeCityPause(game, type, now) {
+    if (!cityCanPause(game) || cityIsPaused(game) !== (type === 'city-resume')) return false;
+    const run = game.run;
+    if (type === 'city-pause') {
+        run.pausedAt = now;
+    } else {
+        const elapsed = Math.max(0, now - run.pausedAt);
+        for (const key of ['deadline', 'nextDraftAt', 'possessionAt']) {
+            if (run[key] != null) run[key] += elapsed;
+        }
+        if (run.draft) run.draft.deadline += elapsed;
+        delete run.pausedAt;
+    }
+    return true;
+}
+
 export function updateCityClock(game, now) {
     const run = game.run;
-    if (!run || game.phase === 'over') return false;
+    if (!run || game.phase === 'over' || cityIsPaused(game)) return false;
     let changed = false;
     while (run.draft ? now >= run.draft.deadline : run.nextDraftAt !== null && now >= run.nextDraftAt) {
         if (run.draft) {
@@ -980,6 +1000,7 @@ function cityPossessionAction(game, mark) {
 }
 
 export function advanceCityPossession(game, now) {
+    if (cityIsPaused(game)) return null;
     const seat = cityPossessedSeat(game);
     if (seat === null || game.run.possessionAt == null || now < game.run.possessionAt) return null;
     const mark = cityActivePossession(game);
@@ -1179,6 +1200,8 @@ function rogueliteAction(game, type, data, dice, now, seat) {
 }
 
 export function playCity(game, type, data, roll, seat, now, possessed = false) {
+    if (isCityPauseAction(type)) return changeCityPause(game, type, now);
+    if (cityIsPaused(game)) return false;
     if (game.run?.draft) {
         const draft = game.run.draft;
         const offer = draft.offers[seat];
@@ -1232,6 +1255,7 @@ export function playCity(game, type, data, roll, seat, now, possessed = false) {
 }
 
 export function applyCityMove(game, type, data, roll, seat, now, possessed = false) {
+    if (isCityPauseAction(type)) return playCity(game, type, data, roll, seat, now) ? {} : null;
     const event = game.event;
     const cards = game.drawnCards;
     const previousCardCount = cards.length;

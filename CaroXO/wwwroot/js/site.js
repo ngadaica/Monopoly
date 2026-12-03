@@ -1,7 +1,8 @@
 import { newCaro, playCaro, undoCaro, caroSize } from './caro.js?v=2';
 import { newHorse, rollHorse, moveHorse, teamNames } from './horse.js?v=3';
 import {
-    newCity, cityActiveSeat, cityPossessedSeat, advanceCityPossession, applyCityMove, updateCityClock, validTrade, cityTiles, cityCanRollCore
+    newCity, cityActiveSeat, cityPossessedSeat, advanceCityPossession, applyCityMove, updateCityClock, validTrade, cityTiles,
+    cityCanRollCore, cityCanPause, cityIsPaused, isCityPauseAction
 } from './city.js?v=6';
 import { setupCityCoreDialog } from './city-core-view.js';
 import { setupCityCharacterPicker } from './city-character-picker.js';
@@ -103,6 +104,8 @@ const chessPauseControls = document.querySelector('#chess-pause-controls');
 const chessPauseButton = document.querySelector('#chess-pause-button');
 const chessPauseDecline = document.querySelector('#chess-pause-decline');
 const chessPauseStatus = document.querySelector('#chess-pause-status');
+const cityPauseButtons = document.querySelectorAll('[data-city-pause]');
+const cityCorePauseStatus = document.querySelector('#city-core-pause-status');
 const countInput = document.querySelector('#player-count');
 const settings = document.querySelector('#player-setting');
 const restart = document.querySelector('#restart');
@@ -284,7 +287,7 @@ function canAnswerChessDraw() {
 }
 
 function controlsAllowed() {
-    if (isCity() && (game.run?.draft || cityPossessedSeat(game) !== null)) return false;
+    if (isCity() && (cityIsPaused(game) || game.run?.draft || cityPossessedSeat(game) !== null)) return false;
     if (isChess() && (game.result || chessIsPaused(game) || chessSecondsLeft(game, chessNow()) === 0)) return false;
     if (isCards()) {
         if (connection) return Boolean(connection.cardView && roomCanSend() && connection.member.seat === activeSeat());
@@ -372,6 +375,10 @@ function localMove(type, data, seat) {
     const roll = ['roll', 'skill'].includes(type) ? { die: die(), secondDie: die() } : null;
     const feedback = applyMove(type, data, roll, seat);
     if (!feedback) return false;
+    if (isCityPauseAction(type)) {
+        draw();
+        return true;
+    }
     if (againstComputer && !isDuel()) {
         computerNotice = '';
         const delay = feedback.event?.card ? 4300 : feedback.dice ? 2000 : isCity() && feedback.event ? 1150 : 360;
@@ -387,6 +394,7 @@ function coreViewer() {
 }
 
 function submitCityCore(type, value) {
+    if (cityIsPaused(game)) return;
     const draft = game.run?.draft;
     const seat = coreViewer();
     const offer = draft?.offers[seat];
@@ -425,6 +433,7 @@ function stopComputer() {
 }
 
 function boardComputerTurn() {
+    if (isCity() && cityIsPaused(game)) return false;
     if (againstComputer && isCity() && game.run?.draft) return Boolean(game.run.draft.offers[computerSeat]);
     if (isCity() && cityPossessedSeat(game) !== null) return false;
     return againstComputer && !isDuel() && !game.result && game.phase !== 'over' &&
@@ -616,10 +625,31 @@ function renderChessPauseControls() {
     if (chessPauseStatus.textContent !== status) chessPauseStatus.textContent = status;
 }
 
+function renderCityPauseControls() {
+    const available = isRoguelite() && cityCanPause(game);
+    const paused = available && cityIsPaused(game);
+    const canControl = available && (connection ? connection.member.seat === 0 : !roomTarget);
+    cityCorePauseStatus.hidden = !paused;
+    for (const button of cityPauseButtons) {
+        button.hidden = !canControl;
+        button.disabled = Boolean(connection && !roomCanSend());
+        button.textContent = paused ? 'Tiếp tục' : 'Tạm dừng';
+    }
+}
+
+for (const button of cityPauseButtons) button.addEventListener('click', () => {
+    if (!isRoguelite() || !cityCanPause(game)) return;
+    const type = cityIsPaused(game) ? 'city-resume' : 'city-pause';
+    if (connection) {
+        if (connection.member.seat === 0 && roomCanSend()) connection.send(type, {});
+    } else if (!roomTarget) localMove(type, {}, activeSeat());
+});
+
 function draw(feedback, snap = false) {
     if (isChess() && !connection && !roomTarget) expireChessTurn(game, chessNow());
     stickers.sync(gameKey, canSendSticker());
     const allowed = controlsAllowed();
+    renderCityPauseControls();
     const focused = document.activeElement;
     const focusAction = focused.closest('#board, #game-panel, #online-panel') && focused.dataset.action;
     const focusValue = focused.dataset.value;
@@ -668,7 +698,8 @@ function draw(feedback, snap = false) {
         if (tradeDialog.open) refreshAssetList?.(game);
         const draft = game.run?.draft;
         const seat = coreViewer();
-        cityCoreDialog.update(draft, draft?.offers[seat], sharedScreen ? seatName(seat) : '', connection ? roomCanSend() : !roomTarget,
+        cityCoreDialog.update(draft, draft?.offers[seat], sharedScreen ? seatName(seat) : '',
+            !cityIsPaused(game) && (connection ? roomCanSend() : !roomTarget),
             cityCanRollCore(game, seat));
         refreshCityClock();
     }
@@ -693,7 +724,7 @@ function refreshCityClock() {
     const clock = document.querySelector('#city-match-clock');
     if ((!game.run?.draft && !game.run?.deadline) || game.phase === 'over') return;
     const remote = connection?.city;
-    const now = remote ? remote.serverTime + performance.now() - remote.observedAt : Date.now();
+    const now = game.run.pausedAt ?? (remote ? remote.serverTime + performance.now() - remote.observedAt : Date.now());
     if (!connection && updateCityClock(game, now)) {
         draw();
         return;
@@ -712,6 +743,7 @@ function refreshCityClock() {
         const seconds = Math.max(0, Math.ceil((game.run.deadline - now) / 1000));
         clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
     }
+    if (cityIsPaused(game)) return;
     const wait = game.run.draft ? 125 : 500;
     cityClockTimer = setTimeout(refreshCityClock, !connection && game.run.possessionAt != null
         ? Math.max(0, Math.min(wait, game.run.possessionAt - now)) : wait);

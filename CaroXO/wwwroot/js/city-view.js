@@ -11,6 +11,7 @@ export function setupCityView(selectTile) {
     const flatBoard = flatView.querySelector('.city-flat-board');
     const viewButtons = [...toolbar.querySelectorAll('[data-city-view]')];
     const viewport = stage.querySelector('.city-viewport');
+    const cameraMenu = viewport.querySelector('.city-camera-menu');
     const picker = toolbar.querySelector('select');
     const notice = document.querySelector('#city-view-notice');
     const worldNotice = document.querySelector('#city-world-notice');
@@ -204,6 +205,7 @@ export function setupCityView(selectTile) {
     });
 
     function stopScene() {
+        cameraMenu.open = false;
         generation++;
         loading = false;
         const previous = scene;

@@ -233,30 +233,35 @@
                         <div class="city-scene-title" aria-hidden="true">Phố Việt</div>
                         <output class="city-roll-result" aria-hidden="true" hidden></output>
                         <output class="city-hover-tile" aria-hidden="true" hidden></output>
-                        <div class="city-camera-bar" role="toolbar" aria-label="Điều khiển camera">
-                            <button type="button" class="city-camera-icon" data-camera="left" aria-label="Xoay sang cạnh trái" title="Xoay sang cạnh trái (Q)">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 1 1 1 7.5"/><path d="M4 4v5h5"/></svg>
-                            </button>
-                            <div class="city-camera-views" role="group" aria-label="Góc camera">
-                                <button type="button" data-camera-view="overview" aria-pressed="true" title="Toàn cảnh (1)">Toàn cảnh</button>
-                                <button type="button" data-camera-view="top" aria-pressed="false" title="Nhìn từ trên xuống (2)">Từ trên</button>
-                                <button type="button" data-camera-view="street" aria-pressed="false" title="Góc thấp ngang phố (3)">Góc phố</button>
-                                <button type="button" data-camera-view="player" aria-pressed="false" title="Bám theo quân đang đi (4)">Theo lượt</button>
+                        <details class="city-camera-menu">
+                            <summary aria-label="Điều khiển camera" title="Điều khiển camera">
+                                <span aria-hidden="true"></span>
+                            </summary>
+                            <div class="city-camera-bar" role="toolbar" aria-label="Điều khiển camera">
+                                <button type="button" class="city-camera-icon" data-camera="left" aria-label="Xoay sang cạnh trái" title="Xoay sang cạnh trái (Q)">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 1 1 1 7.5"/><path d="M4 4v5h5"/></svg>
+                                </button>
+                                <div class="city-camera-views" role="group" aria-label="Góc camera">
+                                    <button type="button" data-camera-view="overview" aria-pressed="false" title="Toàn cảnh (1)">Toàn cảnh</button>
+                                    <button type="button" data-camera-view="top" aria-pressed="false" title="Nhìn từ trên xuống (2)">Từ trên</button>
+                                    <button type="button" data-camera-view="street" aria-pressed="false" title="Góc thấp ngang phố (3)">Góc phố</button>
+                                    <button type="button" data-camera-view="player" aria-pressed="true" title="Bám theo quân đang đi (4)">Theo lượt</button>
+                                </div>
+                                <button type="button" class="city-camera-icon" data-camera="right" aria-label="Xoay sang cạnh phải" title="Xoay sang cạnh phải (E)">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9a8 8 0 1 0-1 7.5"/><path d="M20 4v5h-5"/></svg>
+                                </button>
+                                <span class="city-camera-divider" aria-hidden="true"></span>
+                                <button type="button" class="city-camera-icon" data-camera="out" aria-label="Thu nhỏ" title="Thu nhỏ (−)">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+                                </button>
+                                <button type="button" class="city-camera-icon" data-camera="in" aria-label="Phóng to" title="Phóng to (+)">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+                                </button>
+                                <button type="button" class="city-camera-icon" data-camera="fullscreen" aria-pressed="false" aria-label="Toàn màn hình" title="Toàn màn hình (F)">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+                                </button>
                             </div>
-                            <button type="button" class="city-camera-icon" data-camera="right" aria-label="Xoay sang cạnh phải" title="Xoay sang cạnh phải (E)">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9a8 8 0 1 0-1 7.5"/><path d="M20 4v5h-5"/></svg>
-                            </button>
-                            <span class="city-camera-divider" aria-hidden="true"></span>
-                            <button type="button" class="city-camera-icon" data-camera="out" aria-label="Thu nhỏ" title="Thu nhỏ (−)">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
-                            </button>
-                            <button type="button" class="city-camera-icon" data-camera="in" aria-label="Phóng to" title="Phóng to (+)">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
-                            </button>
-                            <button type="button" class="city-camera-icon" data-camera="fullscreen" aria-pressed="false" aria-label="Toàn màn hình" title="Toàn màn hình (F)">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-                            </button>
-                        </div>
+                        </details>
                     </div>
                     <p id="city-camera-help" class="sr-only">Kéo chuột trái để xoay và nghiêng, kéo chuột phải hoặc giữ Shift để di chuyển, lăn chuột để thu phóng, nhấp đúp để về góc đã chọn. Phím 1 đến 4 chọn góc camera, Q và E xoay sang cạnh bàn kế bên, F bật toàn màn hình. Trên màn hình cảm ứng, chụm hai ngón để thu phóng và di chuyển.</p>
                 </div>
@@ -283,6 +288,7 @@
                         <button type="button" class="button button-light" id="chess-pause-decline" data-action="chess-pause-answer" data-value="0" hidden>Từ chối</button>
                     </div>
                 </div>
+                <button type="button" class="button button-light" data-city-pause hidden>Tạm dừng</button>
                 <div id="game-info"></div>
                 <div id="game-actions" class="game-actions"></div>
                 <details id="game-stickers" class="game-stickers">
@@ -316,6 +322,8 @@
                 <div id="city-core-track" class="city-core-track" aria-hidden="true"></div>
                 <span id="city-core-seconds" role="timer" aria-label="Thời gian chọn lõi còn lại"></span>
             </div>
+            <p id="city-core-pause-status" role="status" hidden>Trận đấu đang tạm dừng.</p>
+            <button type="button" class="city-core-roll" data-city-pause hidden>Tạm dừng</button>
         </footer>
     </dialog>
     <div id="city-event-overlay" class="city-event-overlay" hidden>

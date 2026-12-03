@@ -28,6 +28,44 @@ function startRun(characters = [0, 1], keepDraft = false) {
     return game;
 }
 
+test('pausing a Roguelite room freezes the match and core selection until resume', () => {
+    let game = startRun();
+    const draftAt = game.run.nextDraftAt;
+    assert.ok(updateCityClock(game, draftAt));
+    const pausedAt = draftAt + 5000;
+    const elapsed = cityDuration + cityDraftDuration;
+    const resumedAt = pausedAt + elapsed;
+    const deadlines = [game.run.deadline, game.run.nextDraftAt, game.run.draft.deadline];
+    const play = (type, data, now) => cityRoomBridge('play', JSON.stringify([game, { type, data, roll: {}, seat: 0, now }]));
+    game = JSON.parse(play('city-pause', {}, pausedAt));
+    assert.equal(game.run.pausedAt, pausedAt);
+    assert.equal(cityRoomBridge('clock', JSON.stringify([game, { now: resumedAt }])), '');
+    const draft = game.run.draft;
+    const pick = { draft: draft.id, rolls: 0, value: draft.offers[0].choices[0] };
+    assert.equal(play('upgrade', pick, resumedAt), '');
+    assert.equal(play('city-pause', {}, resumedAt), '');
+
+    game = JSON.parse(play('city-resume', {}, resumedAt));
+    assert.equal(game.run.pausedAt, undefined);
+    assert.deepEqual([game.run.deadline, game.run.nextDraftAt, game.run.draft.deadline], deadlines.map(at => at + elapsed));
+    assert.ok(play('upgrade', pick, resumedAt));
+    assert.equal(play('city-resume', {}, resumedAt), '');
+});
+
+test('pausing the initial draft keeps its remaining time and does not start the match clock', () => {
+    const game = startRun([0, 1], true);
+    assert.ok(applyCityMove(game, 'city-pause', {}, {}, 0, 1000));
+    assert.ok(applyCityMove(game, 'city-resume', {}, {}, 0, 41000));
+    assert.equal(game.run.deadline, null);
+    assert.equal(game.run.nextDraftAt, null);
+    assert.equal(game.run.draft.deadline, cityDraftDuration + 40000);
+    assert.equal(updateCityClock(game, game.run.draft.deadline - 1), false);
+    assert.equal(updateCityClock(game, game.run.draft.deadline), true);
+    for (const other of [newCity(2), newCity(2, true)]) {
+        assert.equal(applyCityMove(other, 'city-pause', {}, {}, 0, 1000), null);
+    }
+});
+
 test('both Classic decks contain 16 independently shuffled cards and resolve each effect', () => {
     for (const [kind, cards] of Object.entries(cityDecks)) {
         assert.equal(cards.length, 16);
@@ -338,6 +376,20 @@ function startPossession(setup) {
     assert.equal(advanceCityPossession(game, game.run.possessionAt - 1), null);
     return game;
 }
+
+test('pausing stops the possessed turn and gives it the remaining delay after resume', () => {
+    const game = startPossession(() => {});
+    const scheduledAt = game.run.possessionAt;
+    const feedback = game.lastFeedback;
+    assert.ok(applyCityMove(game, 'city-pause', {}, {}, 0, scheduledAt - 500));
+    assert.equal(advanceCityPossession(game, scheduledAt + 1000), null);
+    assert.equal(applyCityMove(game, 'roll', {}, { dice: [1, 2] }, 1, scheduledAt + 1000, true), null);
+    assert.strictEqual(game.lastFeedback, feedback);
+    assert.ok(applyCityMove(game, 'city-resume', {}, {}, 0, scheduledAt + 1000));
+    assert.equal(game.run.possessionAt, scheduledAt + 1500);
+    assert.equal(advanceCityPossession(game, scheduledAt + 1499), null);
+    assert.ok(advanceCityPossession(game, scheduledAt + 1500));
+});
 
 test('possession demolishes once, blocks construction for the next two owner turns and releases control', () => {
     const game = startPossession(game => {

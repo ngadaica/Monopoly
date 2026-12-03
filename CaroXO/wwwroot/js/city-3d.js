@@ -278,12 +278,12 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
     let eventFocus = null;
     let pendingCoins = null;
     let angle = baseAngle;
-    let elevation = baseElevation;
-    let zoom = 1;
+    let cameraView = 'player';
+    let elevation = cameraViews[cameraView].elevation;
+    let zoom = cameraViews[cameraView].zoom;
     let shownAngle = angle;
     let shownElevation = elevation;
-    let displayedZoom = 1;
-    let cameraView = 'overview';
+    let displayedZoom = zoom;
     let spin = 0;
     let pinch = null;
     const pan = new THREE.Vector3();
@@ -592,7 +592,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
     markView();
 
     canvas.addEventListener('contextmenu', event => event.preventDefault(), eventOptions);
-    canvas.addEventListener('dblclick', () => setView(cameraView === 'custom' ? 'overview' : cameraView), eventOptions);
+    canvas.addEventListener('dblclick', () => setView(cameraView === 'custom' ? 'player' : cameraView), eventOptions);
     canvas.addEventListener('pointerdown', event => {
         if (event.pointerType === 'touch') {
             touches.set(event.pointerId, { x: event.clientX, y: event.clientY });

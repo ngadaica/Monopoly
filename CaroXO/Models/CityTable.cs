@@ -38,12 +38,14 @@ internal sealed class CityTable
         return deadline is long due && possession is long action ? Math.Min(due, action) : deadline ?? possession;
     }
 
+    private bool IsPaused => _roguelite && _state.GetProperty("run").TryGetProperty("pausedAt", out _);
+
     private long? NextPossession() =>
-        _roguelite && _state.GetProperty("run").TryGetProperty("possessionAt", out var at) ? at.GetInt64() : null;
+        _roguelite && !IsPaused && _state.GetProperty("run").TryGetProperty("possessionAt", out var at) ? at.GetInt64() : null;
 
     private long? NextDeadline()
     {
-        if (!_roguelite || _state.GetProperty("phase").GetString() == "over") return null;
+        if (!_roguelite || IsPaused || _state.GetProperty("phase").GetString() == "over") return null;
         var run = _state.GetProperty("run");
         var draft = run.GetProperty("draft");
         if (draft.ValueKind == JsonValueKind.Object) return draft.GetProperty("deadline").GetInt64();

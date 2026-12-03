@@ -153,11 +153,14 @@ public sealed class GameRoom
             if (Revision >= MaxMoves) return 422;
             if (_city is not null)
             {
+                var pauseAction = type is "city-pause" or "city-resume";
+                if (pauseAction && seat != 0) return 403;
+                if (pauseAction && data.EnumerateObject().Any()) return 400;
                 if (type == "restart") _city.Restart();
                 else if (!_city.Play(type, data, seat, now.ToUnixTimeMilliseconds())) return 400;
                 _cityRevision++;
-                _cityHasMove = type != "restart";
-                if (!_cityHasMove) _cityMatchRevision = _cityRevision;
+                _cityHasMove = type != "restart" && !pauseAction;
+                if (type == "restart") _cityMatchRevision = _cityRevision;
                 _lastActivity = now;
                 NotifyChange();
                 return 204;

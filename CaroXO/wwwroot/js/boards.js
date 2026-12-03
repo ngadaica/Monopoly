@@ -3,7 +3,7 @@ import { teamNames, horseTrack, homeTracks, bases, safeHorse, horseIndex, horseF
 import {
     cityTiles, cityLabels, cityRent, cityManagement, tradableCity, cityPurchasePrice,
     cityActiveSeat, cityPossessedSeat, cityHauntedTurns, citySkillTargets, cityCanUseItem, cityShopPrice, cityUnderdog,
-    cityCoreActions, cityCoreProgress, cityHasStopSign, coreCanShop, coreItemCapacity, hasCityCore
+    cityCoreActions, cityCoreProgress, cityHasStopSign, coreCanShop, coreItemCapacity, hasCityCore, cityIsPaused
 } from './city.js?v=6';
 import {
     cityCharacters, cityGhost, cityItems, cityMissions, cityUpgrades,
@@ -317,11 +317,13 @@ export function renderCity(game, selected, allowed, assetSeat, againstComputer, 
     const tradeOffer = game.tradeOffer;
     frame.setAttribute('aria-label', 'Bàn cờ tỷ phú Phố Việt');
     const finished = game.phase === 'over';
+    const paused = cityIsPaused(game);
     const seat = cityActiveSeat(game);
     const possessed = cityPossessedSeat(game);
     const phasePrompt = { character: 'Chọn nhân vật để bắt đầu.', mission: 'Chọn một nhiệm vụ bí mật.',
         upgrade: 'Chọn một lõi để tiếp tục.', 'core-choice': 'Chọn cách dùng lõi.', roll: 'Tung hai xúc xắc để đi.' };
-    renderStatus(cityPlayerName(finished ? game.winner : seat, againstComputer) + (finished ? ' thắng' : ''),
+    renderStatus(paused ? 'Đang tạm dừng' : cityPlayerName(finished ? game.winner : seat, againstComputer) + (finished ? ' thắng' : ''),
+        paused ? 'Thời gian trận đấu đã dừng.' :
         possessed !== null ? 'Máy đang điều khiển lượt này thay Hồn Ma Khu Phố.' :
         tradeOffer ? (allowed ? 'Xem hai bên chuyển gì trước khi trả lời.' : 'Đang chờ người nhận trả lời đề nghị.') :
             game.message || (allowed ? phasePrompt[game.phase] ?? '' : againstComputer ? 'Máy đang chơi.' : 'Đang chờ người chơi còn lại.'), finished);

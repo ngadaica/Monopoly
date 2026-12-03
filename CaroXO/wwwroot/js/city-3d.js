@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three/three.module.min.js';
 import { RoomEnvironment } from '../lib/three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from '../lib/three/addons/utils/BufferGeometryUtils.js';
-import { cityTiles, cityLabels, groupColors, cityHauntedTurns, cityHasStopSign, cityForeclosureIndex } from './city.js?v=6';
+import { cityTiles, cityLabels, groupColors, cityHauntedTurns, cityHasStopSign, cityHasBomb, cityForeclosureIndex } from './city.js?v=6';
 import { cityMovement, cityPoint, citySideLength } from './city-layout.js?v=4';
 import { createCityModels, playerColors } from './city-3d-models.js?v=3';
 import { createCityEffects } from './city-effects.js?v=1';
@@ -60,7 +60,7 @@ function tileAtlas() {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
 
-    function paint(index, lot, haunted, stopSign) {
+    function paint(index, lot, haunted, stopSign, bomb) {
         const tile = cityTiles[index];
         const owner = lot?.owner;
         const mortgaged = lot?.mortgaged;
@@ -89,6 +89,13 @@ function tileAtlas() {
             ctx.fillRect(8, 8, 80, 26);
             ctx.fillStyle = '#fff9e7';
             ctx.fillText('DỪNG', 76, 28);
+        }
+        if (bomb) {
+            const x = stopSign ? 94 : 8;
+            ctx.fillStyle = '#852514';
+            ctx.fillRect(x, 8, 70, 26);
+            ctx.fillStyle = '#fff9e7';
+            ctx.fillText('BOM!', x + 62, 28);
         }
         ctx.fillStyle = '#21352d';
         ctx.textAlign = 'center';
@@ -776,7 +783,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
                 }
             }
             const now = performance.now();
-            const diceDelay = feedback?.dice?.length === 2 ? effects.roll(feedback.dice, now, reducedMotion.matches) : 0;
+            const diceDelay = feedback?.dice?.length >= 2 ? effects.roll(feedback.dice, now, reducedMotion.matches) : 0;
             const changedLots = [];
             highlight.visible = selected !== foreclosureIndex;
             highlight.position.copy(points[selected]).add(new THREE.Vector3(0, .017, 0));
@@ -785,8 +792,10 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
                 const haunted = cityHauntedTurns(game, index) > 0;
                 const key = [lot?.owner, lot?.level, lot?.mortgaged, haunted].join('/');
                 const stopSign = cityHasStopSign(game, index);
-                if (key !== current.key || stopSign !== current.stopSign) atlas.paint(index, lot, haunted, stopSign);
+                const bomb = cityHasBomb(game, index);
+                if (key !== current.key || stopSign !== current.stopSign || bomb !== current.bomb) atlas.paint(index, lot, haunted, stopSign, bomb);
                 current.stopSign = stopSign;
+                current.bomb = bomb;
                 if (key === current.key) return;
                 const appeared = !fresh && lot?.owner != null &&
                     (!current.object || lot.level > current.level || lot.owner !== current.owner);

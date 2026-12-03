@@ -2,7 +2,7 @@ import { newCaro, playCaro, undoCaro, caroSize } from './caro.js?v=2';
 import { newHorse, rollHorse, moveHorse, teamNames } from './horse.js?v=3';
 import {
     newCity, cityActiveSeat, cityPossessedSeat, advanceCityPossession, applyCityMove, updateCityClock, validTrade, cityTiles,
-    cityCoreRollModes, cityCanPause, cityIsPaused, isCityPauseAction, cityForeclosureIndex
+    cityCoreRollModes, cityCanPause, cityIsPaused, isCityPauseAction, cityForeclosureIndex, cityDiceCount
 } from './city.js?v=6';
 import { setupCityCoreDialog } from './city-core-view.js';
 import { setupCityCharacterPicker } from './city-character-picker.js';
@@ -435,7 +435,9 @@ function applyMove(type, data, roll, seat, chessAt = isChess() ? performance.now
     if (isCity() && type !== 'restart') {
         const now = Date.now();
         updateCityClock(game, now);
-        const feedback = applyCityMove(game, type, data, { dice: [roll?.die, roll?.secondDie] }, seat, now);
+        const dice = roll ? [roll.die, roll.secondDie] : [];
+        if (roll?.thirdDie != null) dice.push(roll.thirdDie);
+        const feedback = applyCityMove(game, type, data, { dice }, seat, now);
         if (feedback?.position != null) selected = feedback.position;
         return feedback;
     }
@@ -453,6 +455,7 @@ function applyMove(type, data, roll, seat, chessAt = isChess() ? performance.now
 
 function localMove(type, data, seat) {
     const roll = ['roll', 'skill', 'evolution'].includes(type) ? { die: die(), secondDie: die() } : null;
+    if (roll && isCity() && cityDiceCount(game) === 3) roll.thirdDie = die();
     const feedback = applyMove(type, data, roll, seat);
     if (!feedback) return false;
     if (isCityPauseAction(type)) {
@@ -1152,9 +1155,10 @@ play.addEventListener('click', async event => {
             return true;
         }, againstComputer);
     } else {
-        dispatch(type, type === 'evolution-build' ? { index: Number(button.dataset.index) } :
+        dispatch(type, ['evolution-build', 'permit-build'].includes(type) ? { index: Number(button.dataset.index) } :
             type === 'manage' ? { value, index: Number(button.dataset.index ?? selected) } :
-            ['item', 'trait'].includes(type) ? { value: Number(value), index: selected } : value === undefined ? {} : { value: Number(value) });
+            type === 'item' ? { value: Number(value), index: selected, choice: button.dataset.itemChoice === undefined ? undefined : Number(button.dataset.itemChoice) } :
+            type === 'trait' ? { value: Number(value), index: selected } : value === undefined ? {} : { value: Number(value) });
     }
 });
 

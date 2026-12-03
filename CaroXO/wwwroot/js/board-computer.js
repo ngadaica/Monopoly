@@ -3,7 +3,7 @@ import { horseFinish, legalHorses, moveHorse, rollHorse } from './horse.js?v=3';
 import {
     cityManagement, cityTiles, validTrade, cityPurchasePrice, cityCanUseItem,
     citySkillTargets, cityShopPrice, cityUnderdog, cityActiveSeat, cityCoreActions, cityHauntedTurns, coreCanShop, hasCityCore,
-    cityAuctionMinimum, cityDueMortgages, cityEvolutionDecision, cityCanUseEvolutionBuild
+    cityAuctionMinimum, cityDueMortgages, cityEvolutionDecision, cityCanUseEvolutionBuild, cityCanUsePermitBuild, cityItemChoices
 } from './city.js?v=6';
 import { cityArsonist, cityBottomlessBagPrice, cityCharacters, cityItems, cityUpgrades } from './city-roguelite.js';
 
@@ -168,7 +168,7 @@ export function chooseCityAction(game, level, offer, seat = cityActiveSeat(game)
     if (game.evolutionPrompt) {
         const { kind, price } = game.evolutionPrompt;
         const options = cityEvolutionDecision(game).options;
-        const value = kind === 'gamble' ? Number(game.dice[0] + game.dice[1] <= 7) :
+        const value = kind === 'gamble' ? Number(game.dice.reduce((sum, die) => sum + die, 0) <= game.dice.length * 3.5) :
             kind === 'parity' ? Number(Math.random() < .5) :
             kind === 'bricks' && (price > 150 || players[seat].cash - price < 200) ? -1 : options[0].value;
         return cityAction('evolution', value);
@@ -238,6 +238,7 @@ export function chooseCityAction(game, level, offer, seat = cityActiveSeat(game)
 function chooseCityRunAction(game, level) {
     const { turn, phase, players, lots, run } = game;
     const player = players[turn];
+    const { position } = player;
     const personal = player.run;
     const useCore = ({ id, value }) => ({ type: 'city-core', data: { core: id, value } });
     if (phase === 'core-choice') {
@@ -250,7 +251,7 @@ function chooseCityRunAction(game, level) {
     if (phase === 'character') return cityAction('character', randomItem([...cityCharacters.keys()]));
     if (phase === 'mission' || phase === 'roll' && personal.missionChoices.length)
         return cityAction('mission', personal.missionChoices[0]);
-    if (phase === 'reroll') return game.dice[0] + game.dice[1] <= 5 && game.dice[0] !== game.dice[1]
+    if (phase === 'reroll') return game.dice.reduce((sum, die) => sum + die, 0) <= 5 + (game.dice.length - 2) * 3 && game.dice[0] !== game.dice[1]
         ? cityAction('skill', 0) : cityAction('keep-roll');
     if (phase === 'shop') {
         const bag = cityCoreActions(game, player.position).find(({ id }) => id === 'tui-khong-day');
@@ -270,6 +271,13 @@ function chooseCityRunAction(game, level) {
         if (!personal.rescued && cityUnderdog(game, turn)) return cityAction('rescue');
     }
     if (phase !== 'roll') return null;
+    const permitBuild = lots.findIndex((_, index) => cityCanUsePermitBuild(game, index));
+    if (permitBuild >= 0) return { type: 'permit-build', data: { index: permitBuild } };
+    if (player.jail) {
+        const slot = personal.items.findIndex(id => cityItems[id].id === 'key');
+        if (cityCanUseItem(game, slot, position))
+            return { type: 'item', data: { value: slot, index: position, choice: cityItemChoices(game, slot)[0].value } };
+    }
     const candidates = [player.position, ...lots.flatMap((lot, index) => lot?.owner === turn ? [index] : []),
         ...[1, 2, 3, 4, 5, 6].map(distance => (player.position + distance) % cityTiles.length)];
     if (!player.jail && hasCityCore(player, 'dat-cuoc-vao-khu-pho')) {
@@ -331,8 +339,22 @@ function chooseCityRunAction(game, level) {
             'luoi-dien-qua-tai', 'khu-pho-tu-quan', 'van-bai-cuoi', 'giay-phep-dac-cach'].includes(id));
     if (core) return useCore(core);
     for (const [slot, id] of personal.items.entries()) {
-        if (['coupon', 'walk'].includes(cityItems[id].id)) continue;
-        const target = candidates.find(index => cityCanUseItem(game, slot, index));
+        const kind = cityItems[id].id;
+        if (['coupon', 'key'].includes(kind)) continue;
+        if (kind === 'walk') {
+            if (!cityCanUseItem(game, slot, position)) continue;
+            const path = cityItemChoices(game, slot).find(({ value }) => {
+                const index = (position + value + cityTiles.length) % cityTiles.length;
+                return lots[index]?.owner === null && player.cash - cityPurchasePrice(game, index) >= 200;
+            });
+            if (path) return { type: 'item', data: { value: slot, index: position, choice: path.value } };
+            continue;
+        }
+        const targets = kind === 'bomb'
+            ? players.flatMap((opponent, seat) => seat !== turn && !opponent.out && !opponent.jail
+                ? [((opponent.position + 7) % cityTiles.length)] : [])
+            : candidates;
+        const target = targets.find(index => cityCanUseItem(game, slot, index));
         if (target !== undefined) return { type: 'item', data: { value: slot, index: target } };
     }
     if (personal.character === 3 && player.cash > 700) return null;

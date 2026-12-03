@@ -4,7 +4,8 @@ import {
     cityTiles, cityLabels, cityRent, cityManagement, tradableCity, cityPurchasePrice,
     cityActiveSeat, cityPossessedSeat, cityHauntedTurns, citySkillTargets, cityShopPrice, cityUnderdog,
     cityCoreActions, cityCoreProgress, cityHasStopSign, coreCanShop, hasCityCore, cityIsPaused,
-    cityAuctionMinimum, cityDueMortgages, cityMortgagePassesLeft, cityEvolutionDecision, cityCanUseEvolutionBuild
+    cityAuctionMinimum, cityDueMortgages, cityMortgagePassesLeft, cityEvolutionDecision, cityCanUseEvolutionBuild,
+    cityCanUsePermitBuild, cityHasBomb, cityDiceCount
 } from './city.js?v=6';
 import {
     cityCharacters, cityGhost, cityItems, cityMissions, cityUpgrades,
@@ -206,6 +207,7 @@ function cityActions(game, allowed, tradeOffer, againstComputer, viewer, showSec
             make('jail', 'Nộp 50 để ra trại', { value: 0, light: true, disabled: player.cash < 50 }) +
             (player.passes ? make('jail', 'Dùng thẻ ra trại', { value: 1, light: true }) : '') : '') +
             (cityCanUseEvolutionBuild(game, selected) ? make('evolution-build', 'Xây miễn phí · Hàng xóm ký tên', { index: selected, light: true }) : '') +
+            (cityCanUsePermitBuild(game, selected) ? make('permit-build', 'Xây miễn phí · Phiếu xây dựng', { index: selected, light: true }) : '') +
             citySkillTargets(game, selected).map(value => make('skill',
                 player.run.character === 4 ? (game.run.evolved ? cityEvolutions[4].name : 'Trộm tối đa ' + cityCharacters[4].steal) + ' · ' + cityPlayerName(value, againstComputer) :
                     player.run.character === cityGhost ? 'Nhập hồn · ' + cityPlayerName(value, againstComputer) + ' · 2 linh khí' :
@@ -260,6 +262,7 @@ function cityDetails(game, index, allowed, viewer) {
         (lot?.brickProtected ? '<p><b>Công trình được bảo vệ.</b>' + (lot.brickDiscount ? ' Lần xây trả tiền tiếp theo giảm 50%.' : '') + '</p>' : '') +
         (game.players[viewer].run?.cores.forecast?.index === index ? '<p><b>Bản đồ giao thông</b> · Dừng đúng ô này ở lần tung tiếp theo để nhận 160.</p>' : '') +
         (cityHasStopSign(game, index) ? '<p><b>Biển bắt buộc dừng</b> · Người đi qua ô này phải dừng lại.</p>' : '') +
+        (cityHasBomb(game, index) ? '<p><b>BOM!</b> · Người đầu tiên dừng ở đây mất hai lượt kế tiếp.</p>' : '') +
         (haunted ? '<p class="city-haunt-notice">Đất bị ám · Cấm xây, còn ' + haunted + ' lượt.</p>' : '') +
         Object.entries(options).filter(([, price]) => price > 0).map(([key, price]) =>
             action('manage', labels[key] + ' · ' + number(price), { value: key, icon: icons[key], light: true, disabled: !allowed })).join('') +
@@ -324,6 +327,8 @@ function cityRunInfo(game, viewer, allowed, showSecrets, againstComputer) {
                 evolution && [3, 4].includes(player.character) ? 'Kỹ năng tiến hóa đã sẵn sàng.' : character.skill + '.') + '</p>' : '') +
         (evolution ? '<details><summary>Kỹ năng tiến hóa · ' + evolution.name + '</summary><p>' + evolution.detail + '</p></details>' : '') +
         (player.freeEvolutionBuilds ? '<p>Lượt xây miễn phí còn lại · ' + player.freeEvolutionBuilds + '</p>' : '') +
+        (player.permitLots ? '<p>Phiếu xây dựng · Còn ' + (3 - player.permitLots.length) + ' lượt xây miễn phí ở ô khác.</p>' : '') +
+        (player.thirdDieUntil >= player.turns ? '<p>Xúc xắc thứ ba · Còn ' + (player.thirdDieUntil - player.turns + 1) + ' lượt.</p>' : '') +
         (run.evolutionMessage ? '<p>' + run.evolutionMessage + '</p>' : '') +
         (player.character === cityGhost ? '<p class="city-haunt-notice">Linh khí · ' + (player.spirit ?? 0) + '/3</p>' : '') +
         (player.loan ? '<p>Khoản vay ' + number(player.loan.amount) + ' · đến hạn sau ' + (player.loan.due - player.turns) + ' lượt.</p>' : '') +
@@ -346,6 +351,7 @@ export function renderCity(game, selected, allowed, assetSeat, againstComputer, 
     const possessed = cityPossessedSeat(game);
     const canAct = allowed && !tradeOffer && !game.evolutionPrompt;
     cityRoll.disabled = !canAct || game.phase !== 'roll';
+    cityRoll.querySelector('.city-roll-label').textContent = cityDiceCount(game) === 3 ? 'Tung 3 xúc xắc' : 'Tung xúc xắc';
     cityTrade.disabled = !canAct || !['roll', 'buy', 'end', 'debt'].includes(game.phase);
     cityAssets.dataset.value = assetSeat;
     cityClock.hidden = !game.run?.deadline || finished;
@@ -355,7 +361,7 @@ export function renderCity(game, selected, allowed, assetSeat, againstComputer, 
     ).join('');
     if (citySeats.innerHTML !== seats) citySeats.innerHTML = seats;
     const phasePrompt = { character: 'Chọn nhân vật để bắt đầu.', mission: 'Chọn một nhiệm vụ bí mật.',
-        upgrade: 'Chọn một lõi để tiếp tục.', 'core-choice': 'Chọn cách dùng lõi.', roll: 'Tung hai xúc xắc để đi.' };
+        upgrade: 'Chọn một lõi để tiếp tục.', 'core-choice': 'Chọn cách dùng lõi.', roll: 'Tung xúc xắc để đi.' };
     renderStatus(paused ? 'Đang tạm dừng' : cityPlayerName(finished ? game.winner : seat, againstComputer) + (finished ? ' thắng' : ''),
         paused ? 'Thời gian trận đấu đã dừng.' :
         possessed !== null ? 'Máy đang điều khiển lượt này thay Hồn Ma Khu Phố.' :

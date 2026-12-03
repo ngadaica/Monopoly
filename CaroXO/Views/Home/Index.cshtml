@@ -283,7 +283,7 @@
                     </header>
                     <p id="city-view-notice" class="city-view-notice" role="status"></p>
                     <div class="city-dock" role="group" aria-label="Điều khiển bàn cờ">
-                        <button id="city-roll-button" class="city-hud-button city-primary-action" type="button" data-action="roll"><span aria-hidden="true">🎲</span> Tung xúc xắc</button>
+                        <button id="city-roll-button" class="city-hud-button city-primary-action" type="button" data-action="roll"><span aria-hidden="true">🎲</span> <span class="city-roll-label">Tung xúc xắc</span></button>
                         <button id="city-inventory-button" class="city-hud-button" type="button" data-city-panel="inventory" aria-controls="city-board-panel" aria-expanded="false">Túi đồ <span id="city-inventory-count" class="city-dock-count">0</span></button>
                         <button id="city-trade-button" class="city-hud-button" type="button" data-action="trade" aria-haspopup="dialog">Giao dịch</button>
                         <button class="city-hud-button" type="button" data-city-panel="stickers" aria-controls="city-board-panel" aria-expanded="false">Sticker</button>
@@ -298,7 +298,7 @@
                         <div data-city-sheet="inventory">
                             <div id="city-inventory-items" class="city-inventory-items"></div>
                             <p id="city-inventory-description" class="city-inventory-description" aria-live="polite"></p>
-                            <button id="city-use-item" class="button button-light" type="button" data-action="item" hidden>Dùng vật phẩm</button>
+                            <div id="city-inventory-actions"></div>
                         </div>
                         <div data-city-sheet="info"></div>
                         <div data-city-sheet="tile"></div>

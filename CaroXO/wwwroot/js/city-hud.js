@@ -1,4 +1,4 @@
-import { cityCanUseItem } from './city.js?v=6';
+import { cityCanUseItem, cityItemChoices, cityTiles, coreItemCapacity } from './city.js?v=6';
 import { cityItems } from './city-roguelite.js';
 
 const panelTitles = { inventory: 'Túi vật phẩm', info: 'Thông tin bàn chơi', tile: 'Ô đang chọn', stickers: 'Sticker' };
@@ -15,7 +15,7 @@ export function setupCityHud(play) {
     const inventory = hud.querySelector('#city-inventory-items');
     const inventoryCount = hud.querySelector('#city-inventory-count');
     const description = hud.querySelector('#city-inventory-description');
-    const useItem = hud.querySelector('#city-use-item');
+    const itemActions = hud.querySelector('#city-inventory-actions');
     const moved = [
         ['#play-options', play.querySelector('#city-options-host')],
         ['#city-view-tools', play.querySelector('#city-options-host')],
@@ -33,9 +33,12 @@ export function setupCityHud(play) {
     let activePanel = null;
     let panelTrigger = null;
     let inventoryKey = '';
+    let actionMarkup = '';
     let items = [];
     let slot = 0;
     let canUse = () => false;
+    let choices = () => [];
+    let selectedTile = null;
 
     function showPanel(name, trigger = null) {
         activePanel = name;
@@ -61,14 +64,24 @@ export function setupCityHud(play) {
         }
         if (!item) {
             description.textContent = 'Túi đang trống.';
-            useItem.hidden = true;
+            itemActions.replaceChildren();
+            actionMarkup = '';
             return;
         }
         const detail = item.name + ' · ' + item.detail;
         if (description.textContent !== detail) description.textContent = detail;
-        useItem.hidden = false;
-        useItem.disabled = !canUse(index);
-        useItem.dataset.value = index;
+        const options = choices(index);
+        const available = canUse(index);
+        const useLabel = selectedTile && item.id === 'bomb' ? 'Đặt BOM tại ' + selectedTile.name :
+            selectedTile && item.id === 'permit' ? 'Xây miễn phí tại ' + selectedTile.name : 'Dùng vật phẩm';
+        const actions = (options.length ? options : [{ label: useLabel }]).map(option =>
+            '<button class="button button-light" type="button" data-action="item" data-value="' + index + '"' +
+            (option.value === undefined ? '' : ' data-item-choice="' + option.value + '"') +
+            (available ? '' : ' disabled') + '>' + option.label + '</button>').join('');
+        if (actionMarkup !== actions) {
+            itemActions.innerHTML = actions;
+            actionMarkup = actions;
+        }
     }
 
     inventory.addEventListener('pointerover', event => {
@@ -123,8 +136,10 @@ export function setupCityHud(play) {
         updateInventory(game, seat, allowed, selected) {
             const player = game.players[seat];
             items = player.run?.items ?? [];
+            selectedTile = cityTiles[selected];
             canUse = index => allowed && game.turn === seat && !game.tradeOffer && !game.evolutionPrompt &&
                 cityCanUseItem(game, index, selected);
+            choices = index => game.turn === seat ? cityItemChoices(game, index) : [];
             const key = seat + '/' + items.join('/');
             if (inventoryKey !== key) {
                 const oldSlot = inventory.contains(document.activeElement) ? Number(document.activeElement.dataset.itemSlot) : null;
@@ -132,12 +147,14 @@ export function setupCityHud(play) {
                 inventory.innerHTML = items.map((id, index) => {
                     const item = cityItems[id];
                     return '<button type="button" class="city-inventory-item" data-item-slot="' + index + '" aria-describedby="city-inventory-description">' +
-                        '<span class="city-item-art" style="--item-x:' + (id % 3) * 50 + '%;--item-y:' + Math.floor(id / 3) * 50 + '%" aria-hidden="true"></span>' +
+                        '<span class="city-item-art"' + (id >= 9 ? ' data-extra' : '') + ' style="--item-x:' +
+                        (id >= 9 ? (id - 9) * 100 : (id % 3) * 50) + '%;--item-y:' +
+                        (id >= 9 ? 0 : Math.floor(id / 3) * 50) + '%" aria-hidden="true"></span>' +
                         '<span>' + item.name + '</span></button>';
                 }).join('');
                 if (oldSlot !== null) inventory.children[Math.min(oldSlot, items.length - 1)]?.focus({ preventScroll: true });
             }
-            inventoryCount.textContent = items.length;
+            inventoryCount.textContent = player.run ? items.length + '/' + coreItemCapacity(player) : items.length;
             showItem(Math.min(slot, Math.max(0, items.length - 1)));
         }
     };

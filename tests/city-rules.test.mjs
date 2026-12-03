@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     advanceCityPossession, advanceCityTurn, applyCityMove, cityActiveSeat, cityCoreActions, cityHauntedTurns, cityManagement,
-    cityPossessedSeat, cityRoomBridge, citySkillTargets, cityTiles, newCity, rollCity,
+    cityPossessedSeat, cityRoomBridge, citySkillTargets, cityTiles, cityDiceCount, newCity, rollCity,
     leaveCityJail, settleCity, tradeCity, updateCityClock, cityNetWorth, cityMortgagePassesLeft, manageCity, cityCoreRollModes
 } from '../CaroXO/wwwroot/js/city.js';
 import { cityDecks, rogueCards } from '../CaroXO/wwwroot/js/city-cards.js';
@@ -403,6 +403,7 @@ test('Epic and Legendary cores appear more often in later drafts', () => {
 test('the Arsonist can remove one level from an opponent building and spends cooldown only on valid targets', () => {
     const game = startRun([cityArsonist, 0]);
     const personal = game.players[0].run;
+    personal.upgrades = [];
     Object.assign(game.lots[1], { owner: 0, level: 1 });
     Object.assign(game.lots[3], { owner: 1, level: 2 });
     Object.assign(game.lots[5], { owner: 1 });
@@ -521,6 +522,7 @@ test('computer actions progress through complete Classic and Roguelite games', (
                 const choice = chooseCityAction(game, 'hard', game.tradeOffer);
                 assert.ok(choice, 'No action at ' + game.phase);
                 const dice = [1 + (action * 7 + Math.floor(action / 11) + seed) % 6, 1 + (action * 17 + Math.floor(action / 7)) % 6];
+                if (cityDiceCount(game) === 3) dice.push(1 + (action * 13 + Math.floor(action / 5) + seed) % 6);
                 const feedback = applyCityMove(game, choice.type, choice.data, { dice }, seat, now);
                 assert.ok(feedback, 'Rejected computer action ' + JSON.stringify(choice) + ' at ' + game.phase);
                 assert.ok(game.players.every(player => Number.isFinite(player.cash)));

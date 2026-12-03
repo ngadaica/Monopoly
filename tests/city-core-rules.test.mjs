@@ -269,23 +269,28 @@ test('the deposit remains capital and matures after three turns; self-paid bail 
     assert.equal(jail.players[0].cash, 1347);
 });
 
-test('only a reserve core holder can buy and use the permanent fourth inventory slot', () => {
-    const game = ready('cho-do-cu', 'tu-do-du-phong');
+test('the reserve core grants a fourth slot and unlocks the fifth for 80 at the park', () => {
+    const game = ready('cho-do-cu');
     const player = game.players[0];
     player.run.items = [0, 1, 2];
+    player.run.cores.reserveItem = 3;
+    assert.equal(coreItemCapacity(player), 3);
+    pickCore(game, 'tu-do-du-phong');
+    assert.equal(coreItemCapacity(player), 4);
+    assert.deepEqual(player.run.items, [0, 1, 2, 3]);
     assert.equal(hasAction(game, 'tui-khong-day'), false);
     game.phase = 'shop';
     const item = game.run.shop[0];
     assert.equal(applyCityMove(game, 'shop-buy', { value: item }, {}, 0, 1000), null);
     const balance = player.cash;
     use(game, 'tui-khong-day');
-    assert.equal(player.cash, balance - 150);
-    assert.equal(coreItemCapacity(player), 4);
+    assert.equal(player.cash, balance - 80);
+    assert.equal(coreItemCapacity(player), 5);
     assert.equal(hasAction(game, 'tui-khong-day'), false);
     play(game, 'shop-buy', { value: item });
-    assert.equal(player.run.items.length, 4);
+    assert.equal(player.run.items.length, 5);
     use(game, 'market-sell', 0);
-    assert.deepEqual(player.run.items, [1, 2, item]);
+    assert.deepEqual(player.run.items, [1, 2, 3, item]);
     game.turn = 1;
     assert.equal(hasAction(game, 'tui-khong-day'), false);
 });

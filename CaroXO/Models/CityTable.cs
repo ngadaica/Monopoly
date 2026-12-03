@@ -65,7 +65,7 @@ internal sealed class CityTable
     public bool Play(string type, JsonElement data, int seat, long now)
     {
         var dice = type is "roll" or "skill" or "evolution"
-            ? new[] { RandomNumberGenerator.GetInt32(1, 7), RandomNumberGenerator.GetInt32(1, 7) }
+            ? new[] { RandomNumberGenerator.GetInt32(1, 7), RandomNumberGenerator.GetInt32(1, 7), RandomNumberGenerator.GetInt32(1, 7) }
             : Array.Empty<int>();
         var next = Read("play", _state, new { type, data, seat, now, roll = new { dice } });
         if (next is null) return false;

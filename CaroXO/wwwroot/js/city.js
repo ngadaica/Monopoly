@@ -138,12 +138,16 @@ function charge(game, amount, creditor, reason, resume = 'end', rent = false, me
     }
 }
 
-function sendToJail(game, reason) {
-    const player = current(game);
-    game.travel.push({ seat: game.turn, from: player.position, to: jailIndex, distance: null });
-    collectCitySpirit(game, player.position, 0, jailIndex);
+function moveCityPlayerToJail(game, seat) {
+    const player = game.players[seat];
+    game.travel.push({ seat, from: player.position, to: jailIndex, distance: null });
+    collectCitySpirit(game, player.position, 0, jailIndex, seat);
     Object.assign(player, { position: jailIndex, jail: 1 });
     if (player.run) player.run.arrests++;
+}
+
+function sendToJail(game, reason) {
+    moveCityPlayerToJail(game, game.turn);
     game.reroll = false;
     game.phase = 'end';
     say(game, reason + ' Bạn vào nhà tạm giữ.');
@@ -181,12 +185,12 @@ function move(game, distance, collect = true) {
     return distance === planned;
 }
 
-function collectCitySpirit(game, from, distance, destination) {
+function collectCitySpirit(game, from, distance, destination, mover = game.turn) {
     if (!game.run) return;
     const length = cityTiles.length;
     for (const [seat, player] of game.players.entries()) {
         const run = player.run;
-        if (seat === game.turn || player.out || run.character !== cityGhost || run.spiritRound === game.run.round) continue;
+        if (seat === mover || player.out || run.character !== cityGhost || run.spiritRound === game.run.round) continue;
         const steps = ((player.position - from) * Math.sign(distance) + length) % length;
         if (player.position !== destination && !(steps > 0 && steps <= Math.abs(distance))) continue;
         run.spirit = Math.min(3, (run.spirit ?? 0) + 1);
@@ -379,10 +383,25 @@ function settleEvolutionRent(game, owner, amount, rent) {
     announceEvolution(game, 'Hàng xóm ký tên · Tiền thuê có thêm 70. Chủ đất nhận thêm một lượt xây miễn phí.');
 }
 
+export function cityHasBomb(game, index) {
+    return game.run?.bombs?.includes(index) ?? false;
+}
+
 function landOnTile(game, rule) {
+    const player = current(game);
+    const index = player.position;
+    const leg = game.travel.at(-1);
+    if (cityHasBomb(game, index) && leg?.seat === game.turn && leg.to === index && leg.distance !== null) {
+        game.run.bombs.splice(game.run.bombs.indexOf(index), 1);
+        player.run.bombSkips = 2;
+        game.coreStart = null;
+        game.reroll = false;
+        game.phase = 'end';
+        say(game, 'BOM! · Người chơi ' + (game.turn + 1) + ' dừng tại ' + cityTiles[index].name + ' và mất hai lượt kế tiếp.');
+        return;
+    }
     if (coreBeforeArrival(game, rule)) return;
     game.phase = 'end';
-    const index = current(game).position;
     const item = cityTiles[index];
     const lot = game.lots[index];
     if (lot?.owner === null) {
@@ -420,9 +439,21 @@ function landOnTile(game, rule) {
         say(game, 'Dừng tại ' + item.name + '.');
     }
 }
+
+export function cityDiceCount(game) {
+    const run = current(game).run;
+    return run && run.thirdDieUntil >= run.turns ? 3 : 2;
+}
+
+function validCityDice(game, dice) {
+    return Array.isArray(dice) && dice.length === cityDiceCount(game) &&
+        dice.every(die => Number.isInteger(die) && die >= 1 && die <= 6);
+}
+
+const diceTotal = dice => dice.reduce((sum, die) => sum + die, 0);
+
 export function rollCity(game, dice) {
-    if (game.phase !== 'roll' || dice.length !== 2 ||
-        dice.some(die => !Number.isInteger(die) || die < 1 || die > 6)) return false;
+    if (game.phase !== 'roll' || !validCityDice(game, dice)) return false;
     const personal = current(game).run;
     if (personal?.theftGuesses?.length) {
         const nextTurn = [];
@@ -430,7 +461,7 @@ export function rollCity(game, dice) {
             if (guess.turn > personal.turns) {
                 nextTurn.push(guess);
             } else if (!game.players[guess.thief].out) {
-                const correct = (dice[0] + dice[1]) % 2 === guess.parity;
+                const correct = diceTotal(dice) % 2 === guess.parity;
                 if (correct) {
                     const amount = stealCityCash(game, guess.thief, game.turn, cityThiefChallengeReward);
                     announceEvolution(game, 'Bắt quả tang · Siêu trộm đoán đúng và nhận ' + amount + '.');
@@ -465,7 +496,7 @@ function resolveCityRoll(game, dice, adjustment = 0, giveUpExtra = false) {
     game.dice = dice;
     const player = current(game);
     const pair = dice[0] === dice[1];
-    const distance = dice[0] + dice[1] + adjustment;
+    const distance = diceTotal(dice) + adjustment;
     coreEventAction(game, 'roll');
     if (pair && player.run) {
         player.run.pairs++;
@@ -505,7 +536,7 @@ function resolveCityRoll(game, dice, adjustment = 0, giveUpExtra = false) {
 
 function leaveAfterRoll(game) {
     current(game).jail = 0;
-    move(game, game.dice[0] + game.dice[1]);
+    move(game, diceTotal(game.dice));
     coreForecast(game, cityTiles, true);
     landOnTile(game);
 }
@@ -807,6 +838,11 @@ export function settleCity(game) {
     return true;
 }
 
+function nextCitySeat(game) {
+    do game.turn = (game.turn + 1) % game.players.length;
+    while (current(game).out);
+}
+
 export function advanceCityTurn(game, confirmForeclosure = false) {
     if (game.evolutionPrompt || game.phase !== (confirmForeclosure ? 'mortgage-due' : 'end')) return false;
     const keepTurn = game.reroll;
@@ -824,8 +860,7 @@ export function advanceCityTurn(game, confirmForeclosure = false) {
         coreEndTurn(game);
         if (game.run) finishCityRound(game);
         if (due.length) expireCityMortgages(game, due);
-        do game.turn = (game.turn + 1) % game.players.length;
-        while (current(game).out);
+        nextCitySeat(game);
         game.doubles = 0;
     }
     game.phase = 'roll';
@@ -978,11 +1013,23 @@ function finishCityRound(game) {
     restockCityShop(game);
 }
 
-function beginCityTurn(game) {
-    const player = current(game);
-    const run = player.run;
+function countCityPersonalTurn(run) {
     run.turns++;
     if (run.cooldown > 0) run.cooldown--;
+}
+
+function beginCityTurn(game) {
+    while (current(game).run.bombSkips > 0) {
+        const run = current(game).run;
+        run.bombSkips--;
+        countCityPersonalTurn(run);
+        if (cityActivePossession(game)) delete run.possession;
+        coreEndTurn(game);
+        finishCityRound(game);
+        nextCitySeat(game);
+    }
+    const player = current(game);
+    countCityPersonalTurn(player.run);
     player.cash += cityStat(game, game.turn, 'turn');
     game.turnBills = coreTurnBills(game);
     resolveCityTurnBills(game);
@@ -1148,7 +1195,7 @@ function cityPossessionAction(game, mark) {
         const slot = player.run.items.findIndex((id, index) => cityCanUseItem(game, index, position) &&
             (cityItems[id].id === 'walk' ? owner === mark.caster || cityTiles[landing].kind === 'send' :
                 ['policy', 'insurance', 'coupon'].includes(cityItems[id].id)));
-        if (slot >= 0) return { type: 'item', data: { value: slot, index: position }, sabotage: true };
+        if (slot >= 0) return { type: 'item', data: { value: slot, index: position, choice: 3 }, sabotage: true };
 
         const offer = { partner: mark.caster, cash: Math.min(80, Math.floor(player.cash / 8)), receiveCash: 0,
             lot: -1, receiveLot: -1, pass: -1, receivePass: -1 };
@@ -1180,7 +1227,7 @@ export function advanceCityPossession(game, now) {
     if (seat === null || game.run.possessionAt == null || now < game.run.possessionAt) return null;
     const mark = cityActivePossession(game);
     const { type, data, sabotage } = cityPossessionAction(game, mark);
-    const dice = type === 'roll' ? [cityRandom(game, 6) + 1, cityRandom(game, 6) + 1] : [];
+    const dice = type === 'roll' ? Array.from({ length: cityDiceCount(game) }, () => cityRandom(game, 6) + 1) : [];
     const feedback = applyCityMove(game, type, data, { dice }, seat, now, true);
     if (feedback && sabotage) mark.sabotaged = true;
     if (feedback && mark.prediction != null) {
@@ -1222,6 +1269,35 @@ export function citySkillTargets(game, selected) {
     }
 }
 
+export function cityItemChoices(game, slot) {
+    const item = cityItems[current(game).run?.items[slot]]?.id;
+    if (item === 'walk') return [{ value: 3, label: 'Tiến 3 ô' }, { value: -4, label: 'Lùi 4 ô' }];
+    if (item === 'key') return game.players.flatMap((player, seat) =>
+        seat !== game.turn && !player.out && !player.jail ? [{ value: seat, label: 'Chuyển tù cho Người chơi ' + (seat + 1) }] : []);
+    return [];
+}
+
+export function cityCanUsePermitBuild(game, index) {
+    const player = current(game);
+    const used = player.run?.permitLots;
+    return game.phase === 'roll' && Boolean(used) && !used.includes(index) &&
+        Number.isInteger(index) && cityCanBuild(game, index);
+}
+
+function buildCityPermitLevel(game, index) {
+    const run = current(game).run;
+    addCityBuilding(game, index);
+    const remaining = 3 - run.permitLots.push(index);
+    if (!remaining) delete run.permitLots;
+    say(game, 'Phiếu xây dựng · Đã xây miễn phí tại ' + cityTiles[index].name +
+        (remaining ? '. Còn ' + remaining + ' lượt xây ở ô khác.' : '. Đã dùng hết lượt xây.'));
+}
+
+function cityDividend(game) {
+    return game.lots.reduce((total, lot) =>
+        total + (lot?.owner === game.turn ? (lot.level === 5 ? 50 : lot.level * 30) : 0), 0);
+}
+
 export function cityCanUseItem(game, index, selected) {
     const player = current(game);
     if (!Number.isInteger(index) || !cityItems[player.run?.items[index]]) return false;
@@ -1232,9 +1308,12 @@ export function cityCanUseItem(game, index, selected) {
     if (item === 'coupon') return ['roll', 'buy', 'shop'].includes(game.phase) && !player.run.discounts.includes(35);
     if (game.phase !== 'roll') return false;
     if (item === 'policy') return !player.run.policy;
-    if (item === 'key') return !!player.jail;
+    if (item === 'key') return Boolean(player.jail) && cityItemChoices(game, index).length > 0;
+    if (item === 'dividend') return cityDividend(game) > 0;
     if (item === 'walk') return !player.jail;
-    return item === 'dividend' || cityCanBuild(game, selected);
+    if (item === 'bomb') return Number.isInteger(selected) && Boolean(cityTiles[selected]) && !cityHasBomb(game, selected);
+    if (item === 'third-die') return cityDiceCount(game) === 2;
+    return item === 'permit' && !player.run.permitLots && cityCanBuild(game, selected);
 }
 
 function cityTravelAction(game, distance, collect) {
@@ -1358,7 +1437,7 @@ function resolveCityEvolution(game, value, dice) {
     const prompt = game.evolutionPrompt;
     if (!cityEvolutionDecision(game)?.options.some(option => option.value === value)) return false;
     const { kind, actor, seat, index, price } = prompt;
-    if (kind === 'gamble' && (dice.length !== 2 || dice.some(die => !Number.isInteger(die) || die < 1 || die > 6))) return false;
+    if (kind === 'gamble' && !validCityDice(game, dice)) return false;
     const lot = game.lots[index];
     const player = game.players[actor];
     delete game.evolutionPrompt;
@@ -1418,20 +1497,39 @@ function resolveCityEvolution(game, value, dice) {
     return true;
 }
 
-function useCityItem(game, slot, selected) {
+function useCityItem(game, slot, selected, choice) {
     if (!Number.isInteger(selected) || selected < 0 || selected >= cityTiles.length || !cityCanUseItem(game, slot, selected)) return false;
     const player = current(game);
+    const itemType = cityItems[player.run.items[slot]].id;
+    if (['walk', 'key'].includes(itemType) && !cityItemChoices(game, slot).some(option => option.value === choice)) return false;
     const [item] = player.run.items.splice(slot, 1);
     say(game, 'Đã dùng ' + cityItems[item].name + '.');
-    switch (cityItems[item].id) {
+    switch (itemType) {
         case 'insurance': player.run.insurance = true; break;
-        case 'key': player.jail = 0; break;
-        case 'walk': cityTravelAction(game, 3, true); break;
-        case 'permit': addCityBuilding(game, selected); break;
+        case 'key':
+            player.jail = 0;
+            moveCityPlayerToJail(game, choice);
+            say(game, 'Thẻ tháo khóa · Người chơi ' + (choice + 1) + ' vào tù thay Người chơi ' + (game.turn + 1) + '.');
+            break;
+        case 'walk': cityTravelAction(game, choice, true); break;
+        case 'permit':
+            player.run.permitLots = [];
+            buildCityPermitLevel(game, selected);
+            break;
         case 'coupon': player.run.discounts.push(35); break;
-        case 'dividend': player.cash += 130; break;
+        case 'dividend': {
+            const amount = cityDividend(game);
+            player.cash += amount;
+            say(game, 'Phiếu cổ tức · Nhận ' + fmt(amount) + ' từ công trình đang sở hữu.');
+            break;
+        }
         case 'bailout': player.cash += 220; break;
         case 'policy': player.run.policy = true; break;
+        case 'bomb':
+            (game.run.bombs ??= []).push(selected);
+            say(game, 'Đã đặt BOM! tại ' + cityTiles[selected].name + '.');
+            break;
+        case 'third-die': player.run.thirdDieUntil = player.run.turns + 1; break;
     }
     corePromoteItem(player);
     return true;
@@ -1495,7 +1593,11 @@ function rogueliteAction(game, type, data, dice, now, seat) {
         case 'keep-roll': return game.phase === 'reroll' && offerCityCoreRoll(game, game.dice);
         case 'city-core': return applyCityCoreAction(game, data.core, data.value, coreApi);
         case 'skill': return useCitySkill(game, value, dice);
-        case 'item': return useCityItem(game, value, data.index);
+        case 'item': return useCityItem(game, value, data.index, data.choice);
+        case 'permit-build':
+            if (!cityCanUsePermitBuild(game, data.index)) return false;
+            buildCityPermitLevel(game, data.index);
+            return true;
         case 'trait': {
             const lot = game.lots[data.index];
             if (game.phase !== 'roll' || !Number.isInteger(data.index) || !Number.isInteger(value) || !cityTraits[value] || lot?.owner !== seat ||
@@ -1630,7 +1732,7 @@ export function applyCityMove(game, type, data, roll, seat, now, possessed = fal
         cue: type === 'manage' ? data.value : type.startsWith('trade') ? 'trade' : type,
         arrivalCue: rent ? 'rent' : actualTravel.some(leg => leg.distance === null) ? 'jail' :
             activeCards.length ? 'card' : actualTravel.length ? 'move' : null,
-        focus: ['manage', 'trait', 'evolution-build'].includes(type) ? data.index :
+        focus: ['manage', 'trait', 'evolution-build', 'permit-build'].includes(type) ? data.index :
             (type === 'trade-answer' && data.value ? [trade?.lot, trade?.receiveLot].find(index => index >= 0) : null) ?? skillFocus ?? coins,
         coins, position: actualTravel.length ? position : null
     };
@@ -1665,6 +1767,8 @@ export function cityRoomBridge(operation, argsJson) {
     }
     if (operation === 'clock') return updateCityClock(game, payload.now) ? JSON.stringify(game) : '';
     if (operation === 'possess') return advanceCityPossession(game, payload.now) ? JSON.stringify(game) : '';
-    if (!applyCityMove(game, payload.type, payload.data, payload.roll, payload.seat, payload.now)) return '';
+    const roll = payload.roll;
+    if (Array.isArray(roll?.dice)) roll.dice = roll.dice.slice(0, cityDiceCount(game));
+    if (!applyCityMove(game, payload.type, payload.data, roll, payload.seat, payload.now)) return '';
     return JSON.stringify(game);
 }

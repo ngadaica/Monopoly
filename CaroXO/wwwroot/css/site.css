@@ -491,6 +491,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
 .city-flat-board button[data-owner] { box-shadow: inset 0 -3px #526d5e; }
 .city-flat-board button[aria-pressed="true"] { outline: 2px solid #f2c064; outline-offset: -2px; background: #fff0bb; }
 .city-flat-board button[data-haunted] { background: #e4d7ed; box-shadow: inset 0 -3px #694780; }
+.city-flat-board button[data-bomb] { background: #f4bca8; box-shadow: inset 0 -3px #852514; }
 .city-flat-board button[data-foreclosure] { outline: 3px solid #a05b0e; outline-offset: -3px; background: #ffe190; }
 .city-haunt-notice { color: #694780; font-weight: 700; }
 .city-flat-tokens { display: flex; justify-content: center; gap: 1px; }

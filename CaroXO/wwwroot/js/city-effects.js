@@ -21,7 +21,7 @@ export function createCityEffects(scene, surface) {
     const actor = new THREE.Object3D();
     const front = new THREE.Vector3(0, 0, 1);
     const pipCount = pipLayouts.flat().length;
-    const dice = [0, 1].map(() => {
+    const dice = [0, 1, 2].map(() => {
         const die = new THREE.Mesh(body, ivory);
         die.castShadow = true;
         const dots = new THREE.InstancedMesh(pip, ink, pipCount);
@@ -59,11 +59,13 @@ export function createCityEffects(scene, surface) {
             if (roll) {
                 const age = now - roll.now;
                 dice.forEach((die, index) => {
+                    die.visible = index < roll.values.length && age < 1540;
+                    if (!die.visible) return;
                     const t = roll.duration ? THREE.MathUtils.clamp((age - index * 65) / (roll.duration - index * 65), 0, 1) : 1;
                     const stride = 1 - (1 - t) ** 3;
-                    const sign = index ? 1 : -1;
-                    die.visible = age < 1540;
-                    die.position.set(sign * (.41 + 1.36 * (1 - stride)),
+                    const lane = index - (roll.values.length - 1) / 2;
+                    const sign = Math.sign(lane) || 1;
+                    die.position.set(lane * (.82 + 2.72 * (1 - stride)),
                         surface + edge / 2 + (1 - t) ** 1.55 * (.86 * Math.abs(Math.cos(t * Math.PI * 3.5))), 2.63 + (1 - stride) * .65);
                     yaw.setFromAxisAngle(up, sign * .33);
                     spin.setFromAxisAngle(axis, sign * (1 - t) ** 1.4 * Math.PI * 6);

@@ -34,6 +34,7 @@ export function coreAcquired(game, seat, index) {
     const state = player.run.cores;
     if (lapCores.includes(id)) (state.lapOrigins ??= {})[id] = player.run.laps;
     if (id === stopCore) state.stopSigns = 2;
+    if (id === reserveCore) corePromoteItem(player);
 }
 
 function lapCharges(player, id) {
@@ -136,7 +137,7 @@ export function offerCoreChance(game, kind, card, entry) {
 export function coreRollOptions(game, dice, api) {
     const player = person(game);
     game.dice = dice;
-    const distance = dice[0] + dice[1];
+    const distance = dice.reduce((sum, die) => sum + die, 0);
     const pair = dice[0] === dice[1];
     if (!player.run || player.jail || pair && game.doubles >= 2) return api.resolveRoll(game, dice);
     const options = [];
@@ -373,7 +374,7 @@ export function coreTrade(game, offer, tiles) {
 }
 
 export function coreItemCapacity(player) {
-    return player.run?.cores.bottomlessBag ? 4 : 3;
+    return 3 + Number(hasCityCore(player, reserveCore)) + Number(Boolean(player.run?.cores.bottomlessBag));
 }
 
 export function coreCanBuyBag(player) {
@@ -529,7 +530,7 @@ export function coreChoices(game, selected, api) {
             offer('mo-kho-khan-cap', 'Bỏ ' + cityItems[id].name + ' để giảm nợ', slot));
     }
     if (game.phase === 'shop' && coreCanBuyBag(player) && player.cash >= cityBottomlessBagPrice)
-        offer('tui-khong-day', 'Mua Túi không đáy · ' + cityBottomlessBagPrice + ' · Mở ô vật phẩm thứ tư');
+        offer('tui-khong-day', 'Mua Túi không đáy · ' + cityBottomlessBagPrice + ' · Mở ô vật phẩm thứ năm');
     if (game.phase === 'shop' && oncePerRound(game, player, 'cho-do-cu')) player.run.items.forEach((id, slot) => {
         offer('market-sell', 'Bán ' + cityItems[id].name + ' · Nhận ' + Math.floor(cityItems[id].price / 2), slot);
         if (cityItems.some((entry, i) => i !== id && entry.price <= cityItems[id].price))
@@ -662,7 +663,7 @@ export function applyCityCoreAction(game, id, value, api) {
             state.bottomlessBag = true;
             corePromoteItem(player);
             coreEventAction(game, 'shop');
-            api.say(game, 'Đã mua Túi không đáy và mở ô vật phẩm thứ tư.');
+            api.say(game, 'Đã mua Túi không đáy và mở ô vật phẩm thứ năm.');
             break;
         case 'hop-dong-theo-su-kien':
             state.contract = { round: game.run.round + 1, action: contractEvents[game.run.warning] };

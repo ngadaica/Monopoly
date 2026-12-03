@@ -24,7 +24,7 @@ export const cityUpgrades = [
     ["doi-chu-giu-dong-tien","Đổi chủ, giữ dòng tiền",2,"purchase","Một lần khi bán đất, nhận nửa hai khoản thuê thực thu kế tiếp, tổng cộng tối đa 120. Người mua thấy điều khoản."],
     ["phi-moi-gioi","Phí môi giới",1,"purchase","Ngân hàng thưởng bạn 10% khi giao dịch có tài sản. Đổi hai tài sản thì tính trên tổng giá gốc. Nếu chỉ có một tài sản, cộng giá gốc và tiền hai bên chuyển. Giao dịch chỉ có tiền không nhận thưởng."],
     ["dieu-tra-khu-pho","Điều tra khu phố",1,"chance","Mỗi lần hoàn thành nhiệm vụ bí mật, nhận thêm 200 và được chọn nhiệm vụ kế tiếp. Có hiệu lực đến hết ván."],
-    ["tu-do-du-phong","Tủ đồ dự phòng",1,"shop","Mở quyền mua Túi không đáy tại Công viên với giá 150. Mua một lần để mở vĩnh viễn ô vật phẩm thứ tư."],
+    ["tu-do-du-phong","Tủ đồ dự phòng",1,"shop","Mở ngay ô vật phẩm thứ tư. Có thể mua Túi không đáy tại Công viên với giá 80 để mở ô thứ năm đến hết ván."],
     ["hop-dong-theo-su-kien","Hợp đồng theo sự kiện",2,"turn","Một lần, nhận hợp đồng trước khi sự kiện bắt đầu. Hoàn thành hành động được giao trong sự kiện để nhận 100."],
     ["giay-thong-hanh-do-thi","Giấy thông hành đô thị",2,"chance","Sau khi dừng ở cả Cơ hội và Khí vận, được đổi điểm dừng bằng xúc xắc một ô về trước hoặc sau, một lần."],
     ["loi-thoat-hiem","Lối thoát hiểm",3,"guard","Một lần khi sắp trả thuê, đi thẳng vào tù để ngân hàng bù tối đa 200. Bạn chịu phần còn lại."],
@@ -91,17 +91,19 @@ export const cityWorlds = [
 
 export const cityItems = [
     { id: 'insurance', name: 'Bảo hiểm tiền thuê', price: 100, detail: 'Giảm 50% khoản thuê tiếp theo.' },
-    { id: 'key', name: 'Thẻ tháo khóa', price: 45, detail: 'Ra tù khi bắt đầu lượt.' },
-    { id: 'walk', name: 'Vé đi bộ', price: 95, detail: 'Thay lần tung bằng việc đi tới ba ô và xử lý ô đến.' },
-    { id: 'permit', name: 'Phiếu xây dựng', price: 130, detail: 'Xây miễn phí tại ô được chọn nếu đủ điều kiện.' },
+    { id: 'key', name: 'Thẻ tháo khóa', price: 45, detail: 'Khi đang ở tù, chọn một người chơi khác vào tù thay bạn.' },
+    { id: 'walk', name: 'Vé đi bộ', price: 90, detail: 'Thay lần tung xúc xắc bằng cách chọn tiến 3 ô hoặc lùi 4 ô.' },
+    { id: 'permit', name: 'Phiếu xây dựng', price: 100, detail: 'Xây miễn phí ba cấp công trình theo luật xây. Mỗi cấp phải xây trên một ô đất khác nhau.' },
     { id: 'coupon', name: 'Phiếu mua đất', price: 80, detail: 'Giảm 35% giá mua trực tiếp kế tiếp.' },
-    { id: 'refresh', name: 'Vé Roll lõi', price: 55, detail: 'Thêm một lần Roll trong một đợt chọn. Mỗi ván dùng được tối đa một vé.' },
-    { id: 'dividend', name: 'Phiếu cổ tức', price: 90, detail: 'Nhận 130 vào đầu lượt hiện tại.' },
+    { id: 'refresh', name: 'Vé Roll lõi', price: 30, detail: 'Thêm một lần Roll trong một đợt chọn. Mỗi ván dùng được tối đa một vé.' },
+    { id: 'dividend', name: 'Phiếu cổ tức', price: 90, detail: 'Nhận 30 cho mỗi nhà đang sở hữu và 50 cho mỗi khách sạn.' },
     { id: 'bailout', name: 'Quỹ khẩn cấp', price: 110, detail: 'Nhận 220 khi đang xử lý một khoản nợ.' },
-    { id: 'policy', name: 'Bảo hiểm phá sản', price: 125, detail: 'Bật trước khi tung. Bảo hiểm chi tối đa 200 cho khoản thiếu kế tiếp.' }
+    { id: 'policy', name: 'Bảo hiểm phá sản', price: 125, detail: 'Bật trước khi tung. Bảo hiểm chi tối đa 200 cho khoản thiếu kế tiếp.' },
+    { id: 'bomb', name: 'BOM!', price: 50, detail: 'Đặt BOM vào ô đã chọn. Người đầu tiên dừng đúng ô này sẽ đứng yên và mất hai lượt kế tiếp.' },
+    { id: 'third-die', name: 'Xúc xắc thứ ba', price: 60, detail: 'Tung thêm một xúc xắc trong lượt này và lượt kế tiếp. Hai xúc xắc đầu quyết định tung đôi.' }
 ];
 
-export const cityBottomlessBagPrice = 150;
+export const cityBottomlessBagPrice = 80;
 
 export const cityTraits = [
     { name: 'Mặt phố vàng', detail: 'Tăng 25% tiền thuê.', rent: 25 },

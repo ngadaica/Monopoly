@@ -1127,22 +1127,30 @@ export function cityCoreRollModes(game, seat) {
     return offer.choices.map((_, slot) => cityCoreRollMode(game, seat, offer, slot));
 }
 
+export function cityMissionProgress(game, seat) {
+    const player = game.players[seat];
+    const run = player.run;
+    const mission = cityMissions[run?.mission];
+    if (!mission) return null;
+    const owned = game.lots.flatMap((lot, index) => lot?.owner === seat ? [index] : []);
+    const values = {
+        stations: owned.filter(index => cityTiles[index].kind === 'transit').length,
+        groups: new Set(owned.filter(index => cityTiles[index].kind === 'land' &&
+            groupIndexes(index).every(i => game.lots[i].owner === seat)).map(index => cityTiles[index].group)).size,
+        houses: owned.reduce((sum, index) => sum + Math.min(4, game.lots[index].level), 0),
+        utilities: owned.filter(index => cityTiles[index].kind === 'service').length,
+        cash: player.cash
+    };
+    return (values[mission.check] ?? run[mission.check]) - (run.missionBaseline ?? 0);
+}
+
 function checkCityMissions(game) {
     if (!game.run || game.phase === 'over') return;
     for (const [seat, player] of game.players.entries()) {
         const run = player.run;
         const mission = cityMissions[run.mission];
         if (player.out || !mission) continue;
-        const owned = game.lots.flatMap((lot, index) => lot?.owner === seat ? [index] : []);
-        const values = {
-            stations: owned.filter(index => cityTiles[index].kind === 'transit').length,
-            groups: new Set(owned.filter(index => cityTiles[index].kind === 'land' &&
-                groupIndexes(index).every(i => game.lots[i].owner === seat)).map(index => cityTiles[index].group)).size,
-            houses: owned.reduce((sum, index) => sum + Math.min(4, game.lots[index].level), 0),
-            utilities: owned.filter(index => cityTiles[index].kind === 'service').length,
-            cash: player.cash
-        };
-        if ((values[mission.check] ?? run[mission.check]) - (run.missionBaseline ?? 0) < mission.goal) continue;
+        if (cityMissionProgress(game, seat) < mission.goal) continue;
         if (!run.completed.includes(run.mission)) run.completed.push(run.mission);
         run.mission = null;
         delete run.missionBaseline;

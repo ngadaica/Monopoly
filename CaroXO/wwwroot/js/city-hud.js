@@ -17,6 +17,7 @@ export function setupCityHud(play) {
     const description = hud.querySelector('#city-inventory-description');
     const itemActions = hud.querySelector('#city-inventory-actions');
     const moved = [
+        ['.turn-info', hud.querySelector('#city-turn-host')],
         ['#play-options', play.querySelector('#city-options-host')],
         ['#city-view-tools', play.querySelector('#city-options-host')],
         ['#game-info', tiles.get('info')],

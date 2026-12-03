@@ -5,7 +5,7 @@ import {
     cityActiveSeat, cityPossessedSeat, cityHauntedTurns, citySkillTargets, cityShopPrice, cityUnderdog,
     cityCoreActions, cityCoreProgress, cityHasStopSign, coreCanShop, hasCityCore, cityIsPaused,
     cityAuctionMinimum, cityDueMortgages, cityMortgagePassesLeft, cityEvolutionDecision, cityCanUseEvolutionBuild,
-    cityCanUsePermitBuild, cityHasBomb, cityDiceCount
+    cityCanUsePermitBuild, cityHasBomb, cityDiceCount, cityMissionProgress
 } from './city.js?v=6';
 import {
     cityCharacters, cityGhost, cityItems, cityMissions, cityUpgrades,
@@ -22,6 +22,9 @@ const actions = document.querySelector('#game-actions');
 const extra = document.querySelector('#game-extra');
 const turn = document.querySelector('#turn-name');
 const message = document.querySelector('#turn-message');
+const cityPlayerStatus = document.querySelector('#city-player-status');
+let cityStatusMarkup = '';
+let cityStatusSeat;
 const tag = document.querySelector('#turn-tag');
 const citySeats = document.querySelector('#city-seats-button');
 const cityRoll = document.querySelector('#city-roll-button');
@@ -302,44 +305,72 @@ function missionButtons(choices, make = action) {
     }).join('');
 }
 
-function cityRunInfo(game, viewer, allowed, showSecrets, againstComputer) {
+function renderCityPlayerStatus(game, viewer, allowed, showSecrets, sharedScreen) {
+    const run = game.run;
+    const seat = game.players[viewer];
+    const player = seat.run;
+    const character = cityCharacters[player?.character];
+    cityPlayerStatus.hidden = !character;
+    if (!character) return;
+
+    const evolution = run.evolved ? cityEvolutions[player.character] : null;
+    const replacesSkill = evolution && [3, 4].includes(player.character);
+    const skill = '<section><div class="city-status-heading"><h3>Kỹ năng · ' + character.name + '</h3>' +
+        '<span class="city-skill-cooldown">' + (player.cooldown ? 'Hồi chiêu · ' + player.cooldown + ' lượt' : 'Đã hồi chiêu') + '</span></div>' +
+        '<p>' + (replacesSkill ? '<b>' + evolution.name + '</b> · ' + evolution.detail : character.skill) + '</p>' +
+        (player.character === cityGhost ? '<p>Linh khí · ' + (player.spirit ?? 0) + '/3</p>' : '') +
+        (evolution && !replacesSkill ? '<details data-city-status-detail="evolution"><summary>Tiến hóa · ' + evolution.name +
+            '</summary><p>' + evolution.detail + '</p></details>' : '') + '</section>';
+
+    const mission = cityMissions[player.mission];
+    const canChoose = allowed && game.turn === viewer && !game.tradeOffer && game.phase === 'roll';
+    const earlyNews = game.phase !== 'over' && hasCityCore(seat, 'phong-vien-khu-pho') && cityWorlds[run.nextWorld];
+    const missionInfo = showSecrets && mission
+        ? '<p><b>' + mission.name + '</b> · ' + number(cityMissionProgress(game, viewer)) + '/' + number(mission.goal) + '</p>'
+        : showSecrets && canChoose && player.missionChoices?.length
+            ? '<div class="city-run-list">' + missionButtons(player.missionChoices) + '</div>'
+            : '<p>' + (sharedScreen && !showSecrets && (mission || player.missionChoices?.length)
+                ? 'Nhiệm vụ bí mật' : 'Chưa có nhiệm vụ đang theo dõi') + '</p>';
+    const reveal = sharedScreen && canChoose && (mission || player.missionChoices?.length || earlyNews)
+        ? action('city-reveal', earlyNews ? (showSecrets ? 'Ẩn thông tin riêng' : 'Xem thông tin riêng') :
+            (showSecrets ? 'Ẩn nhiệm vụ' : 'Xem nhiệm vụ'), { light: true }) : '';
+    const missions = '<section><h3>Nhiệm vụ</h3>' + missionInfo + reveal + '</section>';
+
+    const progress = cityCoreProgress(game, viewer);
+    const cores = '<section><h3>Lõi (' + player.upgrades.length + ')</h3>' +
+        (player.upgrades.length ? player.upgrades.map(id => '<details data-city-status-detail="core-' + id + '"><summary>' + cityUpgrades[id].name +
+            '</summary><p>' + cityUpgrades[id].detail + '</p></details>').join('') : '<p>Chưa có lõi</p>') +
+        (progress.length ? '<details data-city-status-detail="progress"><summary>Tiến độ lõi</summary>' +
+            progress.map(line => '<p>' + line + '</p>').join('') + '</details>' : '') +
+        (earlyNews && showSecrets ? '<p><b>Phóng viên khu phố · Vòng ' + (run.round + 2) + '</b><br>' +
+            earlyNews.name + ' · ' + earlyNews.detail + '</p>' : '') + '</section>';
+
+    const markup = skill + missions + cores;
+    if (markup === cityStatusMarkup && viewer === cityStatusSeat) return;
+    const open = viewer === cityStatusSeat ? new Set([...cityPlayerStatus.querySelectorAll('details[open]')]
+        .map(detail => detail.dataset.cityStatusDetail)) : new Set();
+    cityPlayerStatus.innerHTML = markup;
+    for (const detail of cityPlayerStatus.querySelectorAll('details')) detail.open = open.has(detail.dataset.cityStatusDetail);
+    if (viewer !== cityStatusSeat) cityPlayerStatus.scrollTop = 0;
+    cityStatusMarkup = markup;
+    cityStatusSeat = viewer;
+}
+
+function cityRunInfo(game, viewer) {
     if (!game.run) return '';
     const run = game.run;
     const player = game.players[viewer].run;
-    const personalTurn = allowed && game.turn === viewer && !game.tradeOffer;
     const character = cityCharacters[player.character];
-    const evolution = run.evolved ? cityEvolutions[player.character] : null;
-    const mission = cityMissions[player.mission];
-    const progress = cityCoreProgress(game, viewer);
-    const phase = game.phase;
-    const earlyNews = phase !== 'over' && hasCityCore(game.players[viewer], 'phong-vien-khu-pho') && cityWorlds[run.nextWorld];
-    const repeatProgress = mission && player.missionBaseline != null ?
-        ' · ' + number(player[mission.check] - player.missionBaseline) + '/' + number(mission.goal) + ' kể từ khi chọn' : '';
-    const privateMission = showSecrets ? (mission ? '<p><b>Nhiệm vụ</b> · ' + mission.name + repeatProgress + '</p>' :
-        personalTurn && phase === 'roll' ? '<div class="city-run-list">' + missionButtons(player.missionChoices) + '</div>' : '') : '';
-    const reveal = !againstComputer && personalTurn && phase === 'roll' && (mission || player.missionChoices?.length || earlyNews)
-        ? action('city-reveal', earlyNews ? (showSecrets ? 'Ẩn thông tin riêng' : 'Xem thông tin riêng') :
-            (showSecrets ? 'Ẩn nhiệm vụ' : 'Xem nhiệm vụ'), { light: true }) : '';
     return '<section class="city-run-info"><div class="city-run-head"><h3>Vòng lượt ' + run.round + '</h3></div>' +
         (run.stage ? '<p>Áp lực cấp ' + run.stage + ' · tiền thuê ×' + [1, 1.15, 1.35, 1.55][run.stage] + ' · thuế +' + run.stage * 25 + '</p>' : '') +
-        (character ? '<p><b>' + character.name + '</b> · ' + character.passive + '<br>' +
-            (player.cooldown ? 'Hồi kỹ năng sau ' + player.cooldown + ' lượt.' :
-                evolution && [3, 4].includes(player.character) ? 'Kỹ năng tiến hóa đã sẵn sàng.' : character.skill + '.') + '</p>' : '') +
-        (evolution ? '<details><summary>Kỹ năng tiến hóa · ' + evolution.name + '</summary><p>' + evolution.detail + '</p></details>' : '') +
+        (character ? '<p><b>' + character.name + '</b> · ' + character.passive + '</p>' : '') +
         (player.freeEvolutionBuilds ? '<p>Lượt xây miễn phí còn lại · ' + player.freeEvolutionBuilds + '</p>' : '') +
         (player.permitLots ? '<p>Phiếu xây dựng · Còn ' + (3 - player.permitLots.length) + ' lượt xây miễn phí ở ô khác.</p>' : '') +
         (player.thirdDieUntil >= player.turns ? '<p>Xúc xắc thứ ba · Còn ' + (player.thirdDieUntil - player.turns + 1) + ' lượt.</p>' : '') +
         (run.evolutionMessage ? '<p>' + run.evolutionMessage + '</p>' : '') +
-        (player.character === cityGhost ? '<p class="city-haunt-notice">Linh khí · ' + (player.spirit ?? 0) + '/3</p>' : '') +
         (player.loan ? '<p>Khoản vay ' + number(player.loan.amount) + ' · đến hạn sau ' + (player.loan.due - player.turns) + ' lượt.</p>' : '') +
         (player.insurance ? '<p>Bảo hiểm tiền thuê đang bật.</p>' : '') +
-        (player.policy ? '<p>Bảo hiểm phá sản đang bật.</p>' : '') +
-        (earlyNews && showSecrets ? '<p class="city-core-progress"><b>Phóng viên khu phố · Vòng ' + (run.round + 2) +
-            '</b><br>' + earlyNews.name + ' · ' + earlyNews.detail + '</p>' : '') +
-        progress.map(line => '<p class="city-core-progress">' + line + '</p>').join('') +
-        (player.upgrades.length ? '<details><summary>Nâng cấp (' + player.upgrades.length + ')</summary><ul>' +
-            player.upgrades.map(id => '<li><b>' + cityUpgrades[id].name + '</b> · ' + cityUpgrades[id].detail + '</li>').join('') + '</ul></details>' : '') +
-        privateMission + reveal + '</section>';
+        (player.policy ? '<p>Bảo hiểm phá sản đang bật.</p>' : '') + '</section>';
 }
 
 export function renderCity(game, selected, allowed, assetSeat, againstComputer, showSecrets, sharedScreen) {
@@ -384,7 +415,8 @@ export function renderCity(game, selected, allowed, assetSeat, againstComputer, 
                 (game.turn === i && player.run.turns >= player.run.possession.turn ? 'Đang bị nhập' : 'Sắp bị nhập') + '</span>' : '') +
             '</small></div>' +
             '<strong>' + (player.out ? 'Phá sản' : number(player.cash)) + '</strong></div>';
-    }).join('') + '</div>' + cityRunInfo(game, assetSeat, allowed && !game.evolutionPrompt, showSecrets, !sharedScreen);
+    }).join('') + '</div>' + cityRunInfo(game, assetSeat);
+    renderCityPlayerStatus(game, assetSeat, canAct, showSecrets, sharedScreen);
     const coreActions = allowed && !game.evolutionPrompt ? cityCoreActions(game, selected) : [];
     actions.toggleAttribute('data-city-decision', Boolean(tradeOffer || game.evolutionPrompt ||
         ['mission', 'shop', 'core-choice', 'reroll', 'debt', 'mortgage-due'].includes(game.phase)));

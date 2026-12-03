@@ -333,6 +333,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
 .city-core-header h2:focus { outline: none; }
 .city-core-header p { margin: 8px 0 0; color: #c4d0c0; font-size: .9rem; }
 .city-core-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; overflow: auto; padding: 5px; }
+.city-core-slot { display: grid; grid-template-rows: 1fr auto; gap: 8px; min-width: 0; }
 .city-core-card {
     --core-color: #a5c7ae;
     display: grid;
@@ -410,6 +411,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
     font-size: .85rem;
 }
 .city-core-footer { display: grid; gap: 12px; margin-top: 16px; }
+.city-core-footer:not(:has(> :not([hidden]))) { display: none; }
 .city-core-roll {
     display: flex;
     align-items: center;
@@ -428,27 +430,6 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
 .city-core-roll:enabled:hover { background: #bdcfa230; }
 .city-core-roll:disabled { opacity: .56; cursor: default; }
 .city-core-card:focus-visible, .city-core-roll:focus-visible { outline: 2px solid #fff5dc; outline-offset: 3px; }
-.city-core-clock {
-    display: grid;
-    grid-template-columns: 1fr 6ch;
-    align-items: center;
-    gap: 10px;
-    color: #f2e5bf;
-    font-size: .82rem;
-    font-weight: 750;
-    font-variant-numeric: tabular-nums;
-}
-.city-core-track { height: 5px; border-radius: 5px; overflow: hidden; background: #0b1510; }
-.city-core-track::before {
-    content: "";
-    display: block;
-    height: 100%;
-    background: linear-gradient(90deg, #8bd3a6, #ead28f);
-    transform: scaleX(var(--time-left, 1));
-    transform-origin: left;
-    transition: transform .15s linear;
-}
-.city-core-track[data-urgent="true"]::before { background: #f8a480; }
 .city-core-actions { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin-block: 5px; }
 .city-core-actions .button { white-space: normal; text-align: left; }
 .city-run-info .city-core-progress { color: #385943; font-weight: 700; }
@@ -480,7 +461,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
 }
 @media (prefers-reduced-motion: reduce) {
     .city-core-dialog[open], .city-core-card, .city-core-emblem img { animation: none; }
-    .city-core-card, .city-core-emblem img, .city-core-track::before { transition: none; }
+    .city-core-card, .city-core-emblem img { transition: none; }
     .city-core-card:enabled:is(:hover, :focus-visible) .city-core-emblem img { transform: none; }
 }
 .city-mode-picker { margin-bottom: 8px; }

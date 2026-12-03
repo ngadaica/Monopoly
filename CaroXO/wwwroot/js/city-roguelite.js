@@ -122,7 +122,6 @@ export const cityMissions = [
 ];
 
 export const cityDuration = 45 * 60 * 1000;
-export const cityDraftDuration = 30_000;
 export const cityDraftMinutes = [0, 4, 10, 17, 25, 34];
 // Relative weights by draft, ordered from Common to Legendary.
 const cityDraftRarityWeights = [
@@ -183,18 +182,39 @@ export function missionOptions(game, player, repeat = false) {
     player.run.missionChoices = cityShuffle(game, available.length ? available : repeatable).slice(0, 3);
 }
 
-export function draftOptions(game, seat, round, preferred, exclude = [], eligible = () => true) {
+export function draftCandidates(game, seat, round, eligible) {
     const run = game.players[seat].run;
     const lastRound = cityDraftMinutes.length - 1;
     const group = round < 2 ? 0 : round === lastRound ? 2 : 1;
     const weights = cityDraftRarityWeights[round];
-    const candidates = cityUpgrades.map((entry, id) => ({ entry, id }))
+    return cityUpgrades.map((entry, id) => ({ entry, id }))
         .filter(({ entry, id }) => weights[entry.rarity] > 0 && entry.availableFromDraft <= round &&
             (entry.pool === group || entry.rarity === 3 ||
                 entry.rarity === 2 && (round === 1 && entry.pool === 1 || round === lastRound && entry.availableFromDraft === 2)) &&
             !run.upgrades.includes(id) && eligible(entry.id));
+}
+
+export function drawDraftCore(game, round, pool, preference) {
+    const weights = cityDraftRarityWeights[round];
+    const byRarity = weights.map((_, rarity) => pool.filter(({ entry }) => entry.rarity === rarity));
+    const availableWeights = weights.map((weight, rarity) => byRarity[rarity].length ? weight : 0);
+    let draw = cityRandom(game, availableWeights.reduce((total, weight) => total + weight, 0));
+    let rarity = 0;
+    while (draw >= availableWeights[rarity]) {
+        draw -= availableWeights[rarity];
+        rarity++;
+    }
+    const options = byRarity[rarity];
+    const matching = preference ? options.filter(({ entry }) => preference(entry)) : options;
+    const shortlist = matching.length ? matching : options;
+    return shortlist[cityRandom(game, shortlist.length)].id;
+}
+
+export function draftOptions(game, seat, round, preferred, exclude = [], eligible = () => true) {
+    const candidates = draftCandidates(game, seat, round, eligible);
+    const middleDraft = round >= 2 && round < cityDraftMinutes.length - 1;
     const choices = [];
-    const pickFor = group === 1 ? [
+    const pickFor = middleDraft ? [
         entry => entry.stat.some(stat => preferred.includes(stat)),
         entry => entry.stat.every(stat => !preferred.includes(stat)),
         entry => entry.stat.some(stat => ['guard', 'turn', 'start', 'double', 'chance'].includes(stat))
@@ -203,19 +223,8 @@ export function draftOptions(game, seat, round, preferred, exclude = [], eligibl
         const remaining = candidates.filter(({ id }) => !choices.includes(id));
         const unseen = remaining.filter(({ id }) => !exclude.includes(id));
         const pool = unseen.length ? unseen : remaining;
-        const byRarity = weights.map((_, rarity) => pool.filter(({ entry }) => entry.rarity === rarity));
-        const availableWeights = weights.map((weight, rarity) => byRarity[rarity].length ? weight : 0);
-        let draw = cityRandom(game, availableWeights.reduce((total, weight) => total + weight, 0));
-        let rarity = 0;
-        while (draw >= availableWeights[rarity]) {
-            draw -= availableWeights[rarity];
-            rarity++;
-        }
-        const options = byRarity[rarity];
-        const matching = pickFor[slot] ? options.filter(({ entry }) => pickFor[slot](entry)) : options;
-        const shortlist = matching.length ? matching : options;
-        choices.push(shortlist[cityRandom(game, shortlist.length)].id);
+        choices.push(drawDraftCore(game, round, pool, pickFor[slot]));
     }
-    if (group === 1) cityShuffle(game, choices);
+    if (middleDraft) cityShuffle(game, choices);
     return choices;
 }

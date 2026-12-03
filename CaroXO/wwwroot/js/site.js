@@ -2,7 +2,7 @@ import { newCaro, playCaro, undoCaro, caroSize } from './caro.js?v=2';
 import { newHorse, rollHorse, moveHorse, teamNames } from './horse.js?v=3';
 import {
     newCity, cityActiveSeat, cityPossessedSeat, advanceCityPossession, applyCityMove, updateCityClock, validTrade, cityTiles,
-    cityCanRollCore, cityCanPause, cityIsPaused, isCityPauseAction, cityForeclosureIndex
+    cityCoreRollModes, cityCanPause, cityIsPaused, isCityPauseAction, cityForeclosureIndex
 } from './city.js?v=6';
 import { setupCityCoreDialog } from './city-core-view.js';
 import { setupCityCharacterPicker } from './city-character-picker.js';
@@ -57,7 +57,7 @@ const games = {
         title: 'Cờ tỷ phú Roguelite', make: newCity,
         rules: [
             'Chọn nhân vật và nhiệm vụ bí mật. Hoàn thành nhiệm vụ để nhận thưởng và được chọn nhiệm vụ mới ở lượt sau.',
-            'Chọn một lõi trước khi tung lần đầu và ở phút 4, 10, 17, 25, 34. Mỗi lần có 30 giây, một lần Roll miễn phí và có thể dùng thêm một vé trong cả ván. Lõi được giữ đến hết ván.',
+            'Chọn một lõi trước khi tung lần đầu và ở phút 4, 10, 17, 25, 34. Đồng hồ trận dừng tới khi cả bàn chọn xong. Mỗi ô có một lần Roll miễn phí trong đợt chọn. Vé Roll cho phép đổi thêm một ô đã Roll, tối đa một vé mỗi ván.',
             'Sau khi cả bàn hoàn tất lần chọn lõi thứ ba, kỹ năng của từng nhân vật tự động tiến hóa.',
             'Qua Khởi hành nhận 200. Pháp sư dịch chuyển bằng kỹ năng thì không nhận thưởng qua Khởi hành. Gặp ô trống, bạn có thể mua, đấu giá hoặc bỏ qua.',
             cityMortgageRule,
@@ -761,7 +761,7 @@ function draw(feedback, snap = false) {
         const seat = coreViewer();
         cityCoreDialog.update(draft, draft?.offers[seat], sharedScreen ? seatName(seat) : '',
             !cityIsPaused(game) && (connection ? roomCanSend() : !roomTarget),
-            cityCanRollCore(game, seat));
+            cityCoreRollModes(game, seat));
         showCityEvolutionNotice();
         refreshCityClock();
     }
@@ -800,13 +800,13 @@ function refreshCityClock() {
             return;
         }
     }
-    cityCoreDialog.tick(now);
     if (clock) {
-        const seconds = Math.max(0, Math.ceil((game.run.deadline - now) / 1000));
+        const clockAt = game.run.draft?.startedAt ?? now;
+        const seconds = Math.max(0, Math.ceil((game.run.deadline - clockAt) / 1000));
         clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
     }
-    if (cityIsPaused(game)) return;
-    const wait = game.run.draft ? 125 : 500;
+    if (cityIsPaused(game) || game.run.draft) return;
+    const wait = 500;
     cityClockTimer = setTimeout(refreshCityClock, !connection && game.run.possessionAt != null
         ? Math.max(0, Math.min(wait, game.run.possessionAt - now)) : wait);
 }

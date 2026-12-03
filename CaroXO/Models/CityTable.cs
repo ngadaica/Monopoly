@@ -48,7 +48,7 @@ internal sealed class CityTable
         if (!_roguelite || IsPaused || _state.GetProperty("phase").GetString() == "over") return null;
         var run = _state.GetProperty("run");
         var draft = run.GetProperty("draft");
-        if (draft.ValueKind == JsonValueKind.Object) return draft.GetProperty("deadline").GetInt64();
+        if (draft.ValueKind == JsonValueKind.Object) return null;
         var deadline = run.GetProperty("deadline");
         if (deadline.ValueKind == JsonValueKind.Null) return null;
         var minutes = run.GetProperty("stage").GetInt32() switch { 0 => 25, 1 => 15, 2 => 5, _ => 0 };

@@ -78,8 +78,8 @@ public sealed class RoomsController : ControllerBase
 
     private bool RulesMatch(string game, string? poolVariant) => game switch
     {
-        "ty-phu" => Request.Headers["X-CaroXO-City-Rules"].ToString() is "11" or "12",
-        "ty-phu-roguelite" => Request.Headers["X-CaroXO-City-Rules"] == "12",
+        "ty-phu" => Request.Headers["X-CaroXO-City-Rules"].ToString() is "11" or "12" or "13",
+        "ty-phu-roguelite" => Request.Headers["X-CaroXO-City-Rules"] == "13",
         "ca-ngua" => Request.Headers["X-CaroXO-Horse-Rules"] == "3",
         "co-vua" => Request.Headers["X-CaroXO-Duel-Rules"] == "1" && Request.Headers["X-CaroXO-Chess-Clock"] == "2",
         "co-tuong" => Request.Headers["X-CaroXO-Duel-Rules"] == "1",

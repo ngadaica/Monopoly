@@ -32,7 +32,7 @@ function nextTurn(game) {
 function pickCore(game, slug) {
     const id = coreId(slug);
     game.phase = 'upgrade';
-    game.run.draft = { id: 5, round: 1, deadline: 2000, resume: 'roll', offers: [{ choices: [id], rolls: 0 }, null] };
+    game.run.draft = { id: 5, round: 1, startedAt: 1000, resume: 'roll', offers: [{ choices: [id], rolls: 0 }, null] };
     play(game, 'upgrade', { value: id, draft: 5, rolls: 0 });
 }
 const own = (game, seat, ...indices) => indices.forEach(index => { game.lots[index].owner = seat; });

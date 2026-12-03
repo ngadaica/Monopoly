@@ -19,7 +19,7 @@ const endpoint = document.querySelector('#online-panel').dataset.endpoint;
 
 async function request(path, { method = 'GET', body, id, signal } = {}) {
     const headers = {
-        'X-CaroXO-City-Rules': '12', 'X-CaroXO-Horse-Rules': '3', 'X-CaroXO-Duel-Rules': '1', 'X-CaroXO-Chess-Clock': '2',
+        'X-CaroXO-City-Rules': '13', 'X-CaroXO-Horse-Rules': '3', 'X-CaroXO-Duel-Rules': '1', 'X-CaroXO-Chess-Clock': '2',
         'X-CaroXO-Card-Rules': '1', 'X-CaroXO-Pool-Rules': '2'
     };
     if (id) headers['X-CaroXO-Seat'] = id;

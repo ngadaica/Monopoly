@@ -1,8 +1,8 @@
 import { cityDecks, rogueCards } from './city-cards.js';
 import {
-    cityArsonist, cityGhost, cityCharacters, cityItems, cityTraits, cityWorlds, cityMissions, cityUpgrades, cityDuration, cityDraftDuration, cityDraftMinutes,
+    cityArsonist, cityGhost, cityCharacters, cityItems, cityTraits, cityWorlds, cityMissions, cityUpgrades, cityDuration, cityDraftMinutes,
     cityEvolutionDraft, cityEvolutions,
-    cityRandom, cityShuffle, cityStat, draftOptions, missionOptions, newCityRun, restockCityShop
+    cityRandom, cityShuffle, cityStat, draftOptions, draftCandidates, drawDraftCore, missionOptions, newCityRun, restockCityShop
 } from './city-roguelite.js';
 import {
     applyCityCoreAction, coreAfterStart, coreAuctionWinner, coreBailPaid, coreBeforeArrival,
@@ -901,11 +901,12 @@ function changeCityPause(game, type, now) {
     if (type === 'city-pause') {
         run.pausedAt = now;
     } else {
-        const elapsed = Math.max(0, now - run.pausedAt);
-        for (const key of ['deadline', 'nextDraftAt', 'possessionAt']) {
-            if (run[key] != null) run[key] += elapsed;
+        if (!run.draft) {
+            const elapsed = Math.max(0, now - run.pausedAt);
+            for (const key of ['deadline', 'nextDraftAt', 'possessionAt']) {
+                if (run[key] != null) run[key] += elapsed;
+            }
         }
-        if (run.draft) run.draft.deadline += elapsed;
         delete run.pausedAt;
     }
     return true;
@@ -913,19 +914,13 @@ function changeCityPause(game, type, now) {
 
 export function updateCityClock(game, now) {
     const run = game.run;
-    if (!run || game.phase === 'over' || cityIsPaused(game)) return false;
+    if (!run || game.phase === 'over' || cityIsPaused(game) || run.draft) return false;
     let changed = false;
-    while (run.draft ? now >= run.draft.deadline : run.nextDraftAt !== null && now >= run.nextDraftAt) {
-        if (run.draft) {
-            const seats = run.sharedScreen ? draftSeats(run.draft).slice(0, 1) : draftSeats(run.draft);
-            const at = run.draft.deadline;
-            for (const seat of seats) pickCityCore(game, seat, run.draft.offers[seat].choices[0], at);
-        } else {
-            beginCityDraft(game, run.nextDraftAt);
-        }
+    while (!run.draft && run.nextDraftAt !== null && now >= run.nextDraftAt) {
+        beginCityDraft(game, run.nextDraftAt);
         changed = true;
     }
-    if (run.deadline === null) return changed;
+    if (run.draft || run.deadline === null) return changed;
     const remaining = run.deadline - now;
     if (remaining <= 0) {
         while (game.phase === 'core-choice' && applyCityCoreAction(game, 'skip', 0, coreApi)) {
@@ -987,11 +982,7 @@ function resolveCityTurnBills(game) {
     game.phase = 'roll';
 }
 
-function draftSeats(draft) {
-    return draft.offers.flatMap((offer, seat) => offer ? [seat] : []);
-}
-
-function cityCoreOffer(game, seat, round, exclude) {
+function cityCoreOffer(game, seat, round) {
     const personal = game.players[seat].run;
     const stats = new Set([cityCharacters[personal.character]?.stat, ...personal.upgrades.flatMap(id => cityUpgrades[id].stat)]);
     for (const [index, lot] of game.lots.entries()) {
@@ -1002,7 +993,7 @@ function cityCoreOffer(game, seat, round, exclude) {
             stats.add('rent');
         } else stats.add(kind);
     }
-    return draftOptions(game, seat, round, [...stats], exclude, id => coreDraftEligible(game, seat, id, coreApi));
+    return draftOptions(game, seat, round, [...stats], [], id => coreDraftEligible(game, seat, id, coreApi));
 }
 
 function beginCityDraft(game, at) {
@@ -1010,29 +1001,32 @@ function beginCityDraft(game, at) {
     delete run.possessionAt;
     const round = run.nextDraft++;
     run.draft = {
-        id: cityRandom(game, 2 ** 30), round, deadline: at + cityDraftDuration, resume: round === 0 ? 'roll' : game.phase,
-        offers: game.players.map((player, seat) => player.out ? null : { choices: cityCoreOffer(game, seat, round), rolls: 0 })
+        id: cityRandom(game, 2 ** 30), round, startedAt: at, resume: round === 0 ? 'roll' : game.phase,
+        offers: game.players.map((player, seat) => {
+            const choices = player.out ? [] : cityCoreOffer(game, seat, round);
+            return choices.length ? { choices, rolls: 0, rolledSlots: [] } : null;
+        })
     };
     run.nextDraftAt = run.deadline === null || run.nextDraft >= cityDraftMinutes.length ? null :
         run.deadline - cityDuration + cityDraftMinutes[run.nextDraft] * 60_000;
     game.phase = 'upgrade';
+    if (!run.draft.offers.some(Boolean)) finishCityDraft(game, at);
 }
 
 function pickCityCore(game, seat, choice, now) {
+    const draft = game.run.draft;
+    const player = game.players[seat];
+    player.run.upgrades.push(choice);
+    coreAcquired(game, seat, choice);
+    if (cityUpgrades[choice].id === 'dieu-tra-khu-pho' && player.run.mission == null && !player.run.missionChoices.length)
+        missionOptions(game, player, true);
+    draft.offers[seat] = null;
+    if (!draft.offers.some(Boolean)) finishCityDraft(game, now);
+}
+
+function finishCityDraft(game, now) {
     const run = game.run;
     const draft = run.draft;
-    if (choice !== undefined) {
-        game.players[seat].run.upgrades.push(choice);
-        coreAcquired(game, seat, choice);
-        const player = game.players[seat];
-        if (cityUpgrades[choice].id === 'dieu-tra-khu-pho' && player.run.mission == null && !player.run.missionChoices.length)
-            missionOptions(game, player, true);
-    }
-    draft.offers[seat] = null;
-    if (draft.offers.some(Boolean)) {
-        if (run.sharedScreen) draft.deadline = now + cityDraftDuration;
-        return;
-    }
     run.draft = null;
     game.phase = draft.resume;
     if (draft.round === cityEvolutionDraft) run.evolved = true;
@@ -1040,16 +1034,34 @@ function pickCityCore(game, seat, choice, now) {
         run.deadline = now + cityDuration;
         run.nextDraftAt = now + cityDraftMinutes[run.nextDraft] * 60_000;
         beginCityTurn(game);
+    } else {
+        const elapsed = Math.max(0, now - (draft.startedAt ?? now));
+        if (run.deadline != null) run.deadline += elapsed;
+        if (run.nextDraftAt != null) run.nextDraftAt += elapsed;
     }
     scheduleCityPossession(game, now);
 }
 
-export function cityCanRollCore(game, seat) {
-    const offer = game.run?.draft?.offers[seat];
-    if (!offer) return false;
+function cityCoreReplacements(game, seat, draft, offer) {
+    return draftCandidates(game, seat, draft.round, id => coreDraftEligible(game, seat, id, coreApi))
+        .filter(({ id }) => !offer.choices.includes(id));
+}
+
+function rolledCoreSlots(offer) {
+    return offer.rolledSlots ?? (offer.rolls ? offer.choices.map((_, slot) => slot) : []);
+}
+
+function cityCoreRollMode(game, seat, offer, slot) {
+    if (!rolledCoreSlots(offer).includes(slot)) return 'free';
     const personal = game.players[seat].run;
-    return offer.rolls === 0 || offer.rolls === 1 && !personal.bonusRollUsed &&
-        (personal.refreshes > 0 || personal.items.some(id => cityItems[id].id === 'refresh'));
+    return !personal.bonusRollUsed && (personal.refreshes > 0 || personal.items.some(id => cityItems[id].id === 'refresh')) ? 'ticket' : null;
+}
+
+export function cityCoreRollModes(game, seat) {
+    const draft = game.run?.draft;
+    const offer = draft?.offers[seat];
+    if (!offer?.choices || !cityCoreReplacements(game, seat, draft, offer).length) return [];
+    return offer.choices.map((_, slot) => cityCoreRollMode(game, seat, offer, slot));
 }
 
 function checkCityMissions(game) {
@@ -1492,20 +1504,26 @@ export function playCity(game, type, data, roll, seat, now, possessed = false) {
         const draft = game.run.draft;
         const offer = draft.offers[seat];
         if (!offer || (game.run.sharedScreen && seat !== cityActiveSeat(game)) ||
-            now >= draft.deadline || data.draft !== draft.id || data.rolls !== offer.rolls) return false;
+            data.draft !== draft.id || data.rolls !== offer.rolls) return false;
         if (type === 'upgrade' && offer.choices.includes(data.value)) {
             pickCityCore(game, seat, data.value, now);
             return true;
         }
-        if (type !== 'refresh' || !cityCanRollCore(game, seat)) return false;
+        const slot = data.value;
+        if (type !== 'refresh' || !Number.isInteger(slot) || slot < 0 || slot >= offer.choices.length) return false;
+        const mode = cityCoreRollMode(game, seat, offer, slot);
+        if (!mode) return false;
+        const replacements = cityCoreReplacements(game, seat, draft, offer);
+        if (!replacements.length) return false;
+        const rolledSlots = offer.rolledSlots ??= rolledCoreSlots(offer);
         const personal = game.players[seat].run;
-        if (offer.rolls > 0) {
+        if (mode === 'ticket') {
             if (personal.refreshes) personal.refreshes--;
             else personal.items.splice(personal.items.findIndex(id => cityItems[id].id === 'refresh'), 1);
             corePromoteItem(game.players[seat]);
             personal.bonusRollUsed = true;
-        }
-        offer.choices = cityCoreOffer(game, seat, draft.round, offer.choices);
+        } else rolledSlots.push(slot);
+        offer.choices[slot] = drawDraftCore(game, draft.round, replacements);
         offer.rolls++;
         return true;
     }

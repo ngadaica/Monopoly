@@ -42,7 +42,7 @@ function endTurn(game) {
     assert.ok(advanceCityTurn(game));
 }
 
-test('everyone evolves when the third draft closes, including a timed-out last choice', () => {
+test('everyone evolves only when the last player completes the third draft', () => {
     const game = startRun([0, 3]);
     pick(game, 0, 0);
     pick(game, 1, 0);
@@ -56,7 +56,10 @@ test('everyone evolves when the third draft closes, including a timed-out last c
     updateCityClock(game, at);
     pick(game, 0, at);
     assert.equal(game.run.evolved, undefined);
-    assert.ok(updateCityClock(game, game.run.draft.deadline));
+    const later = at + 60_000;
+    assert.equal(updateCityClock(game, later), false);
+    assert.equal(game.run.evolved, undefined);
+    pick(game, 1, later);
     assert.equal(game.run.evolved, true);
     assert.equal(game.run.draft, null);
     const snapshot = JSON.parse(cityRoomBridge('view', JSON.stringify([game, { seat: 1 }])));

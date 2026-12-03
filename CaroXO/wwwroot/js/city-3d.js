@@ -20,7 +20,7 @@ const cameraViews = {
     overview: { elevation: baseElevation, zoom: 1 },
     top: { elevation: 1.5, zoom: 1.06 },
     street: { elevation: .5, zoom: 1.72 },
-    player: { elevation: .74, zoom: 2.15 }
+    player: { elevation: .74, zoom: 1.1 }
 };
 const tileSize = 256;
 const tileCount = cityTiles.length;
@@ -392,7 +392,8 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
         if (foreclosureFocus) {
             desiredFocus.copy(points[foreclosureIndex]);
         } else if (following) {
-            desiredFocus.copy(followed.object.position);
+            const followDistance = camera.right < camera.top ? .18 : .3;
+            desiredFocus.lerpVectors(overview, followed.object.position, followDistance);
             desiredFocus.y = .17;
         } else if (tracking || event) {
             desiredFocus.copy(tracking ? pawns[moveFocus].object.position : event.point).multiplyScalar(tracking ? .54 : .68);
@@ -768,7 +769,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
                     boardLabel + ' · Đấu giá tài sản hết hạn chuộc: ' + cityTiles[foreclosureIndex].name);
                 foreclosureFocus = null;
                 if (foreclosureIndex !== null) {
-                    foreclosureFocus = { zoom: cameraViews.player.zoom };
+                    foreclosureFocus = { zoom: 2.15 };
                     spin = 0;
                     foreclosureHighlight.position.copy(points[foreclosureIndex]);
                     foreclosureHighlight.position.y += .034;

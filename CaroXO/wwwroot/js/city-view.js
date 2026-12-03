@@ -18,7 +18,6 @@ export function setupCityView(selectTile) {
     const worldEntries = [...worldNotice.querySelectorAll('[data-city-world]')].map(element => ({
         element, key: element.dataset.cityWorld, name: element.querySelector('strong'), detail: element.querySelector('p')
     }));
-    const diceResult = stage.querySelector('.city-roll-result');
     const displaySettings = toolbar.querySelector('.city-display-settings');
     const settingInputs = [...displaySettings.querySelectorAll('[data-city-setting]')];
     const displayKey = 'hoi-ban-co.city-display';
@@ -41,7 +40,6 @@ export function setupCityView(selectTile) {
     let flatPawns = [];
     let flatTimer;
     let arrivalAt;
-    let resultTimer;
     let soundTimer;
 
     for (const input of settingInputs) {
@@ -81,10 +79,7 @@ export function setupCityView(selectTile) {
     picker.addEventListener('change', () => selectTile(Number(picker.value)));
     for (const button of viewButtons) button.addEventListener('click', () => {
         preferredView = button.dataset.cityView;
-        if (preferredView === '2d') {
-            setExpanded(false);
-            stopScene();
-        }
+        if (preferredView === '2d') stopScene();
         notice.textContent = '';
         refreshView();
     });
@@ -177,34 +172,32 @@ export function setupCityView(selectTile) {
         return end;
     }
 
-    // Expanded mode fills the window with the board and the control panel; real fullscreen is a bonus when allowed.
-    const expandButton = viewport.querySelector('[data-camera="fullscreen"]');
-    let expanded = false;
-    function setExpanded(next) {
-        if (expanded === next) return;
-        expanded = next;
-        document.documentElement.classList.toggle('city-expanded', next);
-        expandButton.setAttribute('aria-pressed', String(next));
-        expandButton.setAttribute('aria-label', next ? 'Thoát toàn màn hình' : 'Toàn màn hình');
-        expandButton.title = (next ? 'Thoát toàn màn hình' : 'Toàn màn hình') + ' (F)';
-        if (next) {
-            window.scrollTo(0, 0);
-            if (!document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
-        } else if (document.fullscreenElement) {
-            document.exitFullscreen?.().catch(() => {});
-        }
+    const expandButton = document.querySelector('#city-fullscreen');
+    let requestedFullscreen = false;
+    function syncFullscreen() {
+        const active = Boolean(requestedFullscreen && document.fullscreenElement);
+        if (!active) requestedFullscreen = false;
+        const label = active ? 'Thoát toàn màn hình' : 'Toàn màn hình';
+        expandButton.setAttribute('aria-pressed', String(active));
+        expandButton.setAttribute('aria-label', label);
+        expandButton.title = label + ' (F)';
     }
-    expandButton.addEventListener('click', () => setExpanded(!expanded));
-    document.addEventListener('fullscreenchange', () => {
-        if (!document.fullscreenElement) setExpanded(false);
-    });
-    document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && expanded && !document.fullscreenElement && !document.querySelector('dialog[open]')) setExpanded(false);
-    });
+    async function toggleFullscreen() {
+        try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else if (document.fullscreenEnabled) {
+                requestedFullscreen = true;
+                await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+            }
+        } catch { syncFullscreen(); }
+    }
+    expandButton.hidden = !document.fullscreenEnabled;
+    expandButton.addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', syncFullscreen);
     viewport.addEventListener('keydown', event => {
         if (event.key.toLowerCase() !== 'f' || event.altKey || event.ctrlKey || event.metaKey) return;
         event.preventDefault();
-        setExpanded(!expanded);
+        void toggleFullscreen();
     });
 
     function stopScene() {
@@ -214,15 +207,12 @@ export function setupCityView(selectTile) {
         const previous = scene;
         scene = null;
         previous?.dispose();
-        clearTimeout(resultTimer);
-        diceResult.hidden = true;
         viewport.setAttribute('aria-busy', 'false');
         stage.hidden = true;
     }
 
     function failScene() {
         unavailable = true;
-        setExpanded(false);
         stopScene();
         notice.textContent = 'Bàn 3D không mở được. Ván chơi đang hiển thị ở chế độ 2D.';
         refreshView();
@@ -284,32 +274,21 @@ export function setupCityView(selectTile) {
             picker.value = index;
             updateWorldNotice(game.phase === 'over' ? null : game.run);
             refreshView(feedback, snap);
-            if (snap) {
-                clearTimeout(resultTimer);
-                clearTimeout(soundTimer);
-                diceResult.hidden = true;
-            }
+            if (snap) clearTimeout(soundTimer);
         },
         revealBoard() {
             const board = stage.hidden ? flatView : viewport;
             const { top, bottom } = board.getBoundingClientRect();
             if (bottom <= 0 || top >= window.innerHeight) board.scrollIntoView({ block: 'center', behavior: 'instant' });
         },
-        feedback({ dice, cue, arrivalCue }) {
+        feedback({ cue, arrivalCue }) {
             clearTimeout(soundTimer);
             const arrivalDelay = Math.max(0, (arrivalAt ?? 0) - performance.now());
             if (settings.sound) audio.play(cue);
             if (settings.sound && arrivalCue) soundTimer = setTimeout(() => {
                 if (settings.sound) audio.play(arrivalCue);
             }, arrivalDelay);
-            const sceneDice = !stage.hidden && Boolean(dice);
-            if (sceneDice) {
-                clearTimeout(resultTimer);
-                diceResult.textContent = dice.join(' + ') + ' = ' + (dice[0] + dice[1]);
-                diceResult.hidden = false;
-                resultTimer = setTimeout(() => { diceResult.hidden = true; }, 1800);
-            }
-            return { sceneDice, flatDiceDuration, arrivalDelay };
+            return arrivalDelay;
         },
         reset() {
             gameState = null;
@@ -319,7 +298,7 @@ export function setupCityView(selectTile) {
             flatPawns = [];
             arrivalAt = undefined;
             unavailable = false;
-            setExpanded(false);
+            if (requestedFullscreen && document.fullscreenElement) void toggleFullscreen();
             toolbar.hidden = true;
             flatView.hidden = true;
             notice.textContent = '';

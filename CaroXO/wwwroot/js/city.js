@@ -1,7 +1,7 @@
 import { cityDecks, rogueCards } from './city-cards.js';
 import {
     cityArsonist, cityGhost, cityCharacters, cityItems, cityTraits, cityWorlds, cityMissions, cityUpgrades, cityDuration, cityDraftMinutes,
-    cityEvolutionDraft, cityEvolutions,
+    cityEvolutionDraft, cityEvolutions, cityThiefChallengeReward,
     cityRandom, cityShuffle, cityStat, draftOptions, draftCandidates, drawDraftCore, missionOptions, newCityRun, restockCityShop
 } from './city-roguelite.js';
 import {
@@ -63,6 +63,14 @@ export function newCity(count, roguelite = false, seed = 1, sharedScreen = false
 function say(game, message) {
     game.message = message;
     game.event = { text: message };
+}
+
+function announceEvolution(game, text) {
+    const run = game.run;
+    run.evolutionMessage = text;
+    const notices = run.evolutionNotices ??= [];
+    notices.push({ id: (notices.at(-1)?.id ?? 0) + 1, text });
+    if (notices.length > 8) notices.shift();
 }
 
 function groupIndexes(index) {
@@ -337,7 +345,7 @@ function applyCard(game, kind, chosen) {
     if (guess) {
         const correct = guess.moves === (game.travel.length > travelLength);
         game.players[correct ? guess.seat : guess.actor].cash += 50;
-        game.run.evolutionMessage = 'Dịch chuyển có khán giả · Người chơi ' + ((correct ? guess.seat : guess.actor) + 1) + ' nhận 50.';
+        announceEvolution(game, 'Dịch chuyển có khán giả · Người chơi ' + ((correct ? guess.seat : guess.actor) + 1) + ' nhận 50.');
     }
 }
 
@@ -359,7 +367,7 @@ function settleEvolutionRent(game, owner, amount, rent) {
         if (showcase.guest === game.turn) {
             game.players[owner].cash += 70;
             current(game).cash += 35;
-            game.run.evolutionMessage = 'Mua xong khoe ngay · Chủ đất nhận 70, khách khai trương nhận 35.';
+            announceEvolution(game, 'Mua xong khoe ngay · Chủ đất nhận 70, khách khai trương nhận 35.');
         }
     }
     if (rent.signatureTotal == null || amount < rent.signatureTotal) return;
@@ -368,7 +376,7 @@ function settleEvolutionRent(game, owner, amount, rent) {
     lot.signatures.splice(signature, 1);
     const architect = game.players[owner].run;
     architect.freeEvolutionBuilds = (architect.freeEvolutionBuilds ?? 0) + 1;
-    game.run.evolutionMessage = 'Hàng xóm ký tên · Tiền thuê có thêm 70. Chủ đất nhận thêm một lượt xây miễn phí.';
+    announceEvolution(game, 'Hàng xóm ký tên · Tiền thuê có thêm 70. Chủ đất nhận thêm một lượt xây miễn phí.');
 }
 
 function landOnTile(game, rule) {
@@ -423,8 +431,16 @@ export function rollCity(game, dice) {
                 nextTurn.push(guess);
             } else if (!game.players[guess.thief].out) {
                 const correct = (dice[0] + dice[1]) % 2 === guess.parity;
-                const amount = correct ? stealCityCash(game, guess.thief, game.turn) : 0;
-                game.run.evolutionMessage = 'Bắt quả tang · ' + (correct ? 'Đoán đúng, lấy ' + amount + '.' : 'Đoán sai, nạn nhân giữ tiền.');
+                if (correct) {
+                    const amount = stealCityCash(game, guess.thief, game.turn, cityThiefChallengeReward);
+                    announceEvolution(game, 'Bắt quả tang · Siêu trộm đoán đúng và nhận ' + amount + '.');
+                } else {
+                    const thief = game.players[guess.thief].run;
+                    const reduced = thief.cooldown > 0;
+                    thief.cooldown = Math.max(0, thief.cooldown - 1);
+                    announceEvolution(game, 'Bắt quả tang · Đoán sai, không lấy được tiền.' +
+                        (reduced ? ' Giảm hồi chiêu 1 lượt.' : ''));
+                }
             }
         }
         personal.theftGuesses = nextTurn;
@@ -1172,8 +1188,8 @@ export function advanceCityPossession(game, now) {
         const recipient = game.players[correct ? seat : mark.caster];
         recipient.cash += 50;
         if (!correct) recipient.run.spirit = Math.min(3, (recipient.run.spirit ?? 0) + 1);
-        game.run.evolutionMessage = correct ? 'Tiền diễn xuất · Nạn nhân đoán đúng và nhận 50.' :
-            'Tiền diễn xuất · Hồn Ma nhận 50 và thêm 1 linh khí.';
+        announceEvolution(game, correct ? 'Tiền diễn xuất · Nạn nhân đoán đúng và nhận 50.' :
+            'Tiền diễn xuất · Hồn Ma nhận 50 và thêm 1 linh khí.');
         delete mark.prediction;
     }
     return feedback;
@@ -1312,9 +1328,13 @@ export function cityEvolutionDecision(game) {
         case 'gamble':
             return decision(2, 'Tổng mới so với ' + game.dice.reduce((sum, die) => sum + die, 0) + '. Đúng nhận 70, sai hoặc bằng nhau mất tối đa 20.', [evolutionOption(1, 'Cao hơn'), evolutionOption(0, 'Thấp hơn'), evolutionOption(-1, 'Tung lại thường')]);
         case 'challenge':
-            return decision(4, 'Thách Siêu trộm đoán lần tung đầu ở lượt kế tiếp của bạn. Đoán đúng họ lấy tối đa 70, đoán sai bạn giữ tiền.', [evolutionOption(1, 'Thách đoán'), evolutionOption(-1, 'Chịu mất tiền ngay')]);
+            return decision(4, 'Thách Siêu trộm đoán lần tung đầu ở lượt kế tiếp của bạn. Đoán đúng họ lấy tối đa ' +
+                cityThiefChallengeReward + '. Đoán sai bạn giữ tiền và Siêu trộm giảm hồi chiêu 1 lượt.',
+                [evolutionOption(1, 'Thách đoán'), evolutionOption(-1, 'Chịu mất tối đa ' + cityCharacters[4].steal)]);
         case 'parity':
-            return decision(4, 'Đoán tổng lần tung đầu ở lượt kế tiếp của người vừa thách bạn.', [evolutionOption(0, 'Chẵn'), evolutionOption(1, 'Lẻ')]);
+            return decision(4, 'Đoán tổng lần tung đầu ở lượt kế tiếp của người vừa thách bạn. Đúng lấy tối đa ' +
+                cityThiefChallengeReward + '. Sai không lấy được tiền và giảm hồi chiêu 1 lượt.',
+                [evolutionOption(0, 'Chẵn'), evolutionOption(1, 'Lẻ')]);
         case 'mage':
             return decision(5, 'Pháp sư sẽ dịch chuyển đến ' + tile + '. Bạn có thể dự đoán tác dụng của lá bài.', [evolutionOption(1, 'Đổi vị trí'), evolutionOption(0, 'Đứng nguyên'), evolutionSkip]);
         case 'bricks': {
@@ -1327,8 +1347,8 @@ export function cityEvolutionDecision(game) {
     }
 }
 
-function stealCityCash(game, thief, victim) {
-    const amount = Math.min(cityCharacters[4].steal, game.players[victim].cash);
+function stealCityCash(game, thief, victim, limit = cityCharacters[4].steal) {
+    const amount = Math.min(limit, game.players[victim].cash);
     game.players[victim].cash -= amount;
     game.players[thief].cash += amount;
     return amount;
@@ -1360,7 +1380,7 @@ function resolveCityEvolution(game, value, dice) {
             if (value >= 0) {
                 const won = value === 1 ? difference > 0 : difference < 0;
                 player.cash += won ? 70 : -Math.min(20, player.cash);
-                game.run.evolutionMessage = won ? 'Nói trước bước có qua? · Đoán đúng, nhận 70.' : 'Nói trước bước có qua? · Đoán sai hoặc hòa.';
+                announceEvolution(game, won ? 'Nói trước bước có qua? · Đoán đúng, nhận 70.' : 'Nói trước bước có qua? · Đoán sai hoặc hòa.');
             }
             return offerCityCoreRoll(game, dice);
         }

@@ -7,9 +7,10 @@ import {
 import { setupCityCoreDialog } from './city-core-view.js';
 import { setupCityCharacterPicker } from './city-character-picker.js';
 import { cityArt } from './city-icons.js?v=2';
-import { cityCharacters, cityEvolutions } from './city-roguelite.js';
+import { cityCharacters, cityEvolutions, cityWorlds } from './city-roguelite.js';
 import { setupStickers } from './stickers.js?v=3';
 import { setupCityView } from './city-view.js?v=10';
+import { setupCityHud } from './city-hud.js';
 import { renderCaro, renderHorse, renderCity, setupTradeForm, setupCityAssetList, dieFaces } from './boards.js?v=16';
 import { createRoom, joinRoom, saveMember, loadMember, forgetMember, copyRoomInvite, RoomConnection } from './rooms.js?v=19';
 import { newChess, playChess, claimChessDraw } from './chess-game.js?v=2';
@@ -90,9 +91,9 @@ const lobby = document.querySelector('#lobby');
 const play = document.querySelector('#play');
 const title = document.querySelector('#game-title');
 const board = document.querySelector('#board');
-const playGrid = document.querySelector('#play-grid');
 const cityCharacterPicker = setupCityCharacterPicker(value => dispatch('character', { value }));
 const cityView = setupCityView(selectCityTile);
+const cityHud = setupCityHud(play);
 const cityCoreDialog = setupCityCoreDialog(submitCityCore);
 const duelView = setupDuelView(board, dispatch);
 const cardTableView = setupCardTableView();
@@ -135,7 +136,7 @@ const computerStickerReplies = ['comeback', 'bold', 'all-planned', 'bravo'];
 const tradeDialog = document.createElement('dialog');
 tradeDialog.className = 'guide city-game-dialog';
 tradeDialog.setAttribute('aria-labelledby', 'trade-title');
-document.body.append(tradeDialog);
+play.append(tradeDialog);
 let refreshAssetList;
 tradeDialog.addEventListener('close', () => {
     if (!tradeDialog.open) refreshAssetList = null;
@@ -163,6 +164,9 @@ let cityForeclosureLot = null;
 let generation = 0;
 let diceOverlayTimer;
 let cityEventTimer;
+const cityEventQueue = [];
+const cityEventDelays = new Set();
+let cityPresentation = null;
 let stickerReadyAt = 0;
 let stickerReplyTimer;
 let stickerReplyIndex = 0;
@@ -219,37 +223,98 @@ function showDiceRoll(values, duration = 1900) {
 }
 
 function hideCityEvent() {
-    window.clearTimeout(cityEventTimer);
+    clearTimeout(cityEventTimer);
+    for (const timer of cityEventDelays) clearTimeout(timer);
+    cityEventDelays.clear();
+    cityEventQueue.length = 0;
     cityEventOverlay.hidden = true;
     cityEventAnnouncement.textContent = '';
 }
 
-function showCityEvent({ text, card, cards = [] }) {
-    const kind = card?.kind ?? 'city';
-    const label = kind === 'chance' ? 'Cơ hội' : kind === 'post' ? 'Khí vận' : 'Phố Việt';
+function dismissCityEvent() {
+    clearTimeout(cityEventTimer);
+    cityEventOverlay.hidden = true;
+    cityEventAnnouncement.textContent = '';
+    if (cityEventQueue.length) showCityEvent(cityEventQueue.shift());
+}
+
+function queueCityEvent(event, delay = 0) {
+    if (delay > 0) {
+        const timer = setTimeout(() => {
+            cityEventDelays.delete(timer);
+            queueCityEvent(event);
+        }, delay);
+        cityEventDelays.add(timer);
+        return;
+    }
+    if (cityEventOverlay.hidden) showCityEvent(event);
+    else if (event.kind || event.card) {
+        const ordinary = cityEventQueue.findIndex(entry => !entry.kind && !entry.card);
+        if (ordinary < 0) cityEventQueue.push(event);
+        else cityEventQueue.splice(ordinary, 0, event);
+    } else {
+        const ordinary = cityEventQueue.findIndex(entry => !entry.kind && !entry.card);
+        if (ordinary < 0) cityEventQueue.push(event);
+        else cityEventQueue[ordinary] = event;
+    }
+}
+
+function showCityEvent({ text, detail, kind = 'city', card, cards = [] }) {
+    kind = card?.kind ?? kind;
+    const labels = { chance: 'Cơ hội', post: 'Khí vận', evolution: 'Kỹ năng tiến hóa', world: 'Sự kiện thế giới', city: 'Phố Việt' };
+    const label = labels[kind];
     cityEventOverlay.dataset.kind = kind;
     cityEventKind.innerHTML = cityArt(card ? kind : 'land') + label;
     cityEventTitle.textContent = card?.title ?? text;
     cityEventStory.textContent = card?.story ?? '';
     cityEventEffect.textContent = cards.length > 1
         ? cards.map(entry => entry.title + ' — ' + entry.detail).join('\n')
-        : card?.detail ?? '';
-    cityEventStory.hidden = cityEventEffect.hidden = !card;
-    cityEventAnnouncement.textContent = card ? label + '. ' + card.title + '. ' + card.story + ' ' + card.detail : text;
+        : card?.detail ?? detail ?? '';
+    cityEventStory.hidden = !card;
+    cityEventEffect.hidden = !card && !detail;
+    cityEventAnnouncement.textContent = card ? label + '. ' + card.title + '. ' + card.story + ' ' + card.detail :
+        [text, detail].filter(Boolean).join('. ');
     cityEventOverlay.hidden = false;
-    if (!card) cityEventTimer = window.setTimeout(hideCityEvent, 3600);
+    cityEventTimer = setTimeout(dismissCityEvent, card ? 5700 : kind === 'city' ? 2300 : 4200);
+}
+
+function syncCityPresentation(feedback) {
+    const notices = game.run?.evolutionNotices ?? [];
+    const next = {
+        notice: notices.at(-1)?.id ?? 0,
+        world: game.run?.world,
+        warning: game.run?.warning,
+        paused: cityIsPaused(game),
+        finished: game.phase === 'over'
+    };
+    const previous = cityPresentation;
+    cityPresentation = next;
+    if (!previous) return;
+    const delay = feedback?.dice ? 950 : 0;
+    for (const notice of notices) {
+        if (notice.id <= previous.notice) continue;
+        const [text, detail] = notice.text.split(' · ', 2);
+        queueCityEvent({ kind: 'evolution', text, detail }, delay);
+    }
+    if (next.world !== previous.world && cityWorlds[next.world]) {
+        const event = cityWorlds[next.world];
+        queueCityEvent({ kind: 'world', text: event.name, detail: event.detail }, delay);
+    }
+    if (next.warning !== previous.warning && cityWorlds[next.warning]) {
+        const event = cityWorlds[next.warning];
+        queueCityEvent({ kind: 'world', text: 'Vòng sau · ' + event.name, detail: event.detail }, delay);
+    }
+    if (next.paused !== previous.paused) queueCityEvent({ text: next.paused ? 'Trận đấu đang tạm dừng' : 'Trận đấu tiếp tục' });
+    if (next.finished && !previous.finished && !feedback?.event && game.message) queueCityEvent({ text: game.message });
 }
 
 function displayMoveFeedback(feedback) {
     const { dice, event } = feedback;
-    hideCityEvent();
     if (isCity()) {
-        const { sceneDice, flatDiceDuration, arrivalDelay } = cityView.feedback(feedback);
-        if (dice && !sceneDice) showDiceRoll(dice, flatDiceDuration);
+        const arrivalDelay = cityView.feedback(feedback);
+        if (dice) showDiceRoll(dice, 950);
         else hideDiceRoll();
-        if (sceneDice) diceAnnouncement.textContent = 'Xúc xắc ra ' + dice.join(' và ') + ', tổng ' + (dice[0] + dice[1]) + ' nút.';
-        if (event && arrivalDelay > 0) cityEventTimer = setTimeout(() => showCityEvent(event), arrivalDelay);
-        else if (event) showCityEvent(event);
+        if (event) queueCityEvent(event, Math.max(dice ? 950 : 0, arrivalDelay));
     } else if (dice) {
         showDiceRoll(dice);
     } else {
@@ -267,6 +332,8 @@ function resetGame(count, carryWinner = false) {
     citySecretsSeat = null;
     resetCityEvolutionNotice();
     resetCityForeclosurePreview();
+    cityHud.reset();
+    cityPresentation = null;
     snapCity = isCity();
     if (isCards()) {
         const winner = carryWinner && game?.variant === gameKey ? game.result?.winner ?? null : null;
@@ -715,11 +782,7 @@ function draw(feedback, snap = false) {
     const focusIndex = focused.dataset.index;
     const characterPhase = isRoguelite() && game.phase === 'character';
     const missionPhase = isRoguelite() && game.phase === 'mission';
-    const preparingCity = characterPhase || missionPhase;
-    const enteringMission = missionPhase && playGrid.hidden;
-    if (preparingCity && !playGrid.classList.contains('city-preparing')) cityView.reset();
-    playGrid.classList.toggle('city-preparing', preparingCity);
-    playGrid.hidden = characterPhase;
+    const enteringMission = missionPhase && !document.querySelector('#city-character-picker').hidden;
     if (characterPhase) {
         const seat = cityActiveSeat(game);
         const waitingForRoom = roomTarget && (!connection || !connection.city?.state ||
@@ -750,12 +813,11 @@ function draw(feedback, snap = false) {
         const sharedScreen = !connection && !againstComputer;
         if (sharedScreen && citySecretsSeat !== viewer) citySecretsSeat = null;
         renderCity(game, selected, allowed, viewer, againstComputer, !sharedScreen || citySecretsSeat === viewer, sharedScreen);
+        cityHud.updateInventory(game, viewer, allowed, selected);
         if (enteringMission) document.querySelector('#game-actions button:enabled')?.focus({ preventScroll: true });
-        if (!preparingCity) {
-            cityView.update(game, selected, feedback, snap || snapCity);
-            if (showForeclosure) cityView.revealBoard();
-            snapCity = false;
-        }
+        cityView.update(game, selected, feedback, snap || snapCity);
+        if (showForeclosure) cityView.revealBoard();
+        snapCity = false;
         if (tradeDialog.open) refreshAssetList?.(game);
         const draft = game.run?.draft;
         const seat = coreViewer();
@@ -763,6 +825,7 @@ function draw(feedback, snap = false) {
             !cityIsPaused(game) && (connection ? roomCanSend() : !roomTarget),
             cityCoreRollModes(game, seat));
         showCityEvolutionNotice();
+        syncCityPresentation(feedback);
         refreshCityClock();
     }
     if (connection) play.querySelector('[data-action="undo"]')?.remove();
@@ -800,7 +863,7 @@ function refreshCityClock() {
             return;
         }
     }
-    if (clock) {
+    if (!clock.hidden) {
         const clockAt = game.run.draft?.startedAt ?? now;
         const seconds = Math.max(0, Math.ceil((game.run.deadline - clockAt) / 1000));
         clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
@@ -834,6 +897,7 @@ function connect(member) {
                 if (cityMatchRevision !== snapshot.matchRevision) {
                     resetCityEvolutionNotice();
                     resetCityForeclosurePreview();
+                    cityPresentation = null;
                 }
                 game = snapshot.state;
                 cityRevision = room.revision;
@@ -956,13 +1020,12 @@ function showRoute() {
     resetCityEvolutionNotice();
     resetCityForeclosurePreview();
     cityCharacterPicker.update();
-    playGrid.hidden = false;
-    playGrid.classList.remove('city-preparing');
     chessClock.hidden = true;
     stopComputer();
     againstComputer = false;
     computerNotice = '';
     cityView.reset();
+    cityHud.reset();
     duelView.reset();
     cardTableView.reset();
     cardRevealSeat = null;
@@ -971,6 +1034,7 @@ function showRoute() {
     stickerReplyIndex = 0;
     stickers.reset();
     hideCityEvent();
+    cityPresentation = null;
     hideDiceRoll();
     connection?.stop();
     connection = null;
@@ -982,12 +1046,14 @@ function showRoute() {
     const [key, rawCode] = next.split('/');
     if (!Object.hasOwn(games, key)) {
         gameKey = null;
+        cityHud.setActive(false);
         lobby.hidden = false;
         play.hidden = true;
         if (route === 'tro-choi' || route === 'ban-bai') document.getElementById(route)?.scrollIntoView();
         return;
     }
     gameKey = key;
+    cityHud.setActive(isCity());
     againstComputer = rawCode === 'may';
     const code = rawCode?.toUpperCase() || '';
     roomTarget = roomCodePattern.test(code) ? code : '';
@@ -1016,12 +1082,17 @@ function showRoute() {
         }
     }
     window.scrollTo(0, 0);
-    if (document.querySelector('#city-character-picker').hidden) title.focus({ preventScroll: true });
+    if (isCity() && roomTarget && !member) cityHud.openMenu();
+    else if (document.querySelector('#city-character-picker').hidden) {
+        if (isCity()) cityHud.focus();
+        else title.focus({ preventScroll: true });
+    }
 }
 
 function selectCityTile(index) {
     if (!isCity() || !Number.isInteger(index) || !cityTiles[index]) return;
     selected = index;
+    cityHud.showTile();
     draw();
 }
 
@@ -1058,6 +1129,7 @@ play.addEventListener('click', async event => {
     } else if (type === 'leave') {
         location.hash = gameKey;
     } else if (type === 'city-assets') {
+        cityHud.closePanel();
         refreshAssetList = setupCityAssetList(game, tradeDialog, Number(value), index => {
             selectCityTile(index);
             document.querySelector('.tile-details h3')?.focus();
@@ -1070,6 +1142,7 @@ play.addEventListener('click', async event => {
         if (controlsAllowed()) dispatch(type, { core: button.dataset.coreAction, value: Number(value) });
     } else if (type === 'trade') {
         if (!controlsAllowed()) return;
+        cityHud.closePanel();
         refreshAssetList = null;
         const draftGame = game;
         const sender = game.turn;
@@ -1142,9 +1215,11 @@ document.querySelectorAll('[data-open-guide]').forEach(button => button.addEvent
     guide.showModal();
 }));
 
-cityEventOverlay.querySelector('button').addEventListener('click', hideCityEvent);
+cityEventOverlay.querySelector('button').addEventListener('click', dismissCityEvent);
 document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !cityEventOverlay.hidden && !guide.open && !tradeDialog.open) hideCityEvent();
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (!cityEventOverlay.hidden) dismissCityEvent();
+    else if (isCity()) cityHud.dismissPanel();
 });
 
 window.addEventListener('hashchange', showRoute);

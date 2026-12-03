@@ -684,14 +684,8 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
 }
 .city-display-settings input { accent-color: #356750; }
 .city-display-settings select { color: inherit; background: #fffdf4; border: 1px solid #bac6b3; border-radius: 5px; padding: 3px; }
-.city-scene-title, .city-roll-result, .city-hover-tile {
+.city-hover-tile {
     position: absolute; z-index: 1; pointer-events: none; color: #fff0c9; text-shadow: 0 2px 8px #152f27;
-}
-/* Georgia lacks stacked Vietnamese glyphs such as "ố", so the scene title uses fully Vietnamese-capable serifs. */
-.city-scene-title { left: clamp(12px, 2vw, 23px); top: 12px; font: 700 clamp(24px, 3vw, 45px)/1.15 Cambria, "Times New Roman", serif; }
-.city-roll-result {
-    top: 13px; right: 13px; padding: 8px 13px; background: #1d372ee8; border: 1px solid #d1b071;
-    border-radius: 8px; font-variant-numeric: tabular-nums; font-weight: 750;
 }
 .city-hover-tile {
     left: 13px; bottom: 13px; max-width: calc(100% - 26px); padding: 7px 10px;
@@ -726,24 +720,6 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
 .city-camera-bar .city-camera-icon { display: grid; place-items: center; width: 34px; padding: 0; }
 .city-camera-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .city-camera-divider { width: 1px; height: 22px; margin-inline: 2px; background: #f3e6c540; }
-/* Expanded mode: the board and the control panel fill the whole window. */
-.city-expanded body { overflow: hidden; }
-.city-expanded .masthead, .city-expanded .footer, .city-expanded #play > :not(.play-grid) { display: none; }
-.city-expanded .shell:has(#play:not([hidden]) .city-view-tools:not([hidden])) { width: calc(100% - 16px); }
-.city-expanded .play { min-height: 0; padding: 8px 0; }
-.city-expanded .play-grid:has(.city-view-tools:not([hidden])) {
-    height: calc(100dvh - 16px); grid-template-columns: minmax(0, 1fr) clamp(260px, 21vw, 340px); gap: 10px;
-}
-.city-expanded .board-frame { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.city-expanded .city-scene:not([hidden]) { flex: 1; min-height: 0; }
-.city-expanded .city-viewport { height: 100%; aspect-ratio: auto; }
-.city-expanded .play-grid:has(.city-view-tools:not([hidden])) .game-panel { position: static; max-height: 100%; overflow: auto; }
-.board-frame:has(.city-view-tools:not([hidden])) { padding: clamp(4px, 1vw, 12px); }
-.play-grid:has(.city-view-tools:not([hidden])) { gap: 16px; }
-.play-grid:has(.city-view-tools:not([hidden])) .game-panel { background: #fbf7eb; border-color: #cec6ae; }
-.play-grid:has(.city-view-tools:not([hidden])) .turn-info { background: #25493e; color: #fff3d6; }
-.play-grid:has(.city-view-tools:not([hidden])) .turn-info :is(.eyebrow, p:last-child) { color: #e3d6ba; }
-.play-grid:has(.city-view-tools:not([hidden])) .turn-info h2 { font-size: 22px; }
 .city-player-row { padding: 7px 8px; background: #fffdf3; }
 .city-player-row.active { border-color: var(--piece); box-shadow: inset 2px 0 var(--piece); }
 .city-player-row > div { flex: 1; }
@@ -762,23 +738,9 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
     flex: none; width: 25px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%;
     background: var(--piece); color: #fff; font-size: 12px; font-weight: 700;
 }
-@media (min-width: 900px) {
-    .shell:has(#play:not([hidden]) .city-view-tools:not([hidden])) { width: min(1800px, calc(100% - 36px)); }
-    .play-grid:has(.city-view-tools:not([hidden])) { grid-template-columns: minmax(0, 1fr) clamp(260px, 21vw, 340px); }
-    .play-grid:has(.city-view-tools:not([hidden])) .game-panel { position: sticky; top: 12px; }
-}
 @media (max-width: 899px) {
-    .shell:has(#play:not([hidden]) .city-view-tools:not([hidden])) { width: min(100% - 16px, 740px); }
-    .play-grid:has(.city-view-tools:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
-    .city-viewport { height: auto; aspect-ratio: .95; }
-    .city-hover-tile { bottom: auto; top: 54px; }
-    .city-camera-menu { right: 8px; bottom: 8px; }
     .city-camera-bar { max-width: calc(100vw - 48px); flex-wrap: wrap; justify-content: center; }
     .city-camera-bar button { padding-inline: 8px; }
-    .city-expanded body { overflow: auto; }
-    .city-expanded .shell:has(#play:not([hidden]) .city-view-tools:not([hidden])) { width: calc(100% - 12px); }
-    .city-expanded .play-grid:has(.city-view-tools:not([hidden])) { height: auto; grid-template-columns: minmax(0, 1fr); }
-    .city-expanded .board-frame { height: calc(100dvh - 16px); }
 }
 @media (min-width: 900px) {
     .city-hover-tile { max-width: min(38%, 360px); }
@@ -786,9 +748,6 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
 @media (max-width: 560px) {
     .city-camera-divider { display: none; }
     .city-camera-views { order: -1; flex-basis: 100%; justify-content: center; }
-}
-@media (max-width: 500px) {
-    .city-scene-title { font-size: 21px; top: 9px; }
 }
 
 /* Chess and Xiangqi */
@@ -1010,10 +969,6 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
     background-repeat: no-repeat;
     background-size: var(--portrait-size, 438.86% 292.57%);
 }
-.play-grid.city-preparing { grid-template-columns: minmax(0, 1fr); }
-.city-preparing .game-panel { width: min(100%, 670px); }
-.city-preparing :is(#board-frame, #game-info, #game-extra, #game-stickers, [data-action="city-assets"]) { display: none; }
-
 @media (max-width: 640px) {
     .city-character-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

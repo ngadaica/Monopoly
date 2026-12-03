@@ -137,22 +137,46 @@ test('the banker borrows 500 at a fixed repayment of 550 after evolution', () =>
     assert.deepEqual(banker.run.loan, { principal: 500, amount: 550, due: banker.run.turns + 5 });
 });
 
-test('an evolved thief receives up to 70 only after correctly predicting a challenged roll', () => {
-    for (const [guess, expected] of [[1, 70], [0, 0]]) {
+test('the evolved thief takes up to 100 on a correct guess and reduces cooldown by 1 on a miss', () => {
+    for (const [guess, victimFunds, expectedCash, initialCooldown, expectedCooldown] of [
+        [1, 1500, 100, 7, 7],
+        [1, 35, 35, 7, 7],
+        [0, 1500, 0, 7, 6],
+        [0, 1500, 0, 0, 0]
+    ]) {
         const game = evolvedRun([4, 3]);
         const [thief, victim] = game.players;
+        victim.cash = victimFunds;
         const [thiefCash, victimCash] = [thief.cash, victim.cash];
         assert.ok(play(game, 'skill', 1));
         assert.ok(play(game, 'evolution', 1, 1));
         assert.ok(play(game, 'evolution', guess, 0));
         assert.equal(thief.cash, thiefCash);
         assert.equal(victim.cash, victimCash);
+        assert.equal(thief.run.cooldown, 7);
+        thief.run.cooldown = initialCooldown;
         endTurn(game);
         assert.ok(play(game, 'roll', undefined, 1, [1, 2]));
-        assert.equal(thief.cash, thiefCash + expected);
-        assert.equal(victim.cash, victimCash - expected);
-        assert.equal(thief.run.cooldown, 7);
+        assert.equal(thief.cash, thiefCash + expectedCash);
+        assert.equal(victim.cash, victimCash - expectedCash);
+        assert.equal(thief.run.cooldown, expectedCooldown);
+        const notice = game.run.evolutionNotices.at(-1);
+        assert.equal(notice.id, 1);
+        assert.equal(notice.text, game.run.evolutionMessage);
+        const view = JSON.parse(cityRoomBridge('view', JSON.stringify([game, { seat: 1 }])));
+        assert.deepEqual(view.run.evolutionNotices, [notice]);
     }
+});
+
+test('declining the thief challenge resolves the basic theft of 70 immediately', () => {
+    const game = evolvedRun([4, 3]);
+    const [thief, victim] = game.players;
+    const [thiefCash, victimCash] = [thief.cash, victim.cash];
+    assert.ok(play(game, 'skill', 1));
+    assert.ok(play(game, 'evolution', -1, 1));
+    assert.equal(thief.cash, thiefCash + 70);
+    assert.equal(victim.cash, victimCash - 70);
+    assert.equal(thief.run.cooldown, 7);
 });
 
 test('the mage offers a prediction before teleporting and resolves it from actual card movement', () => {

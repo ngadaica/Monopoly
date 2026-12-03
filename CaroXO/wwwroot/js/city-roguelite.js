@@ -59,12 +59,13 @@ export const cityCharacters = [
 export const cityGhost = 7;
 
 export const cityEvolutionDraft = 2;
+export const cityThiefChallengeReward = 100;
 export const cityEvolutions = [
     { name: 'Mua xong khoe ngay', detail: 'Sau mỗi lần mua đất bằng kỹ năng giảm giá, chọn một đối thủ. Nếu họ là người đầu tiên trả tiền thuê tại đó, ngân hàng thưởng bạn 70 và thưởng họ 35.' },
     { name: 'Hàng xóm ký tên', detail: 'Mỗi lần xây nhà bằng kỹ năng, mời một đối thủ ký. Nếu đồng ý, họ nhận 70 từ ngân hàng. Lần đầu họ trả thuê tại đó, họ trả thêm 70 và bạn nhận một lượt xây nhà miễn phí.' },
     { name: 'Nói trước bước có qua?', detail: 'Mỗi lần dùng kỹ năng tung lại, bạn có thể đoán tổng xúc xắc mới cao hơn hay thấp hơn tổng cũ. Đúng nhận 70, sai hoặc bằng nhau mất tối đa 20.' },
     { name: 'Trả góp lấy tiếng', detail: 'Vay 500 bằng kỹ năng và trả 550 sau 5 lượt riêng.' },
-    { name: 'Bắt quả tang', detail: 'Nạn nhân có thể nhận mất tối đa 70 ngay hoặc thách bạn đoán chẵn lẻ của lần tung đầu ở lượt kế tiếp của họ. Đoán đúng lấy tối đa 70 từ họ. Đoán sai không lấy được tiền.' },
+    { name: 'Bắt quả tang', detail: 'Mỗi lần bị trộm, nạn nhân có thể chịu mất tối đa 70 ngay hoặc thách bạn đoán chẵn lẻ của lần tung đầu ở lượt kế tiếp của họ. Đoán đúng lấy tối đa ' + cityThiefChallengeReward + ' từ họ. Đoán sai không lấy được tiền và giảm hồi chiêu 1 lượt.' },
     { name: 'Dịch chuyển có khán giả', detail: 'Khi chọn dịch chuyển tới Cơ hội hoặc Khí vận, công khai ô đích. Một đối thủ được đoán lá bài có làm bạn đổi vị trí hay không. Đúng thì họ nhận 50 từ ngân hàng, sai thì bạn nhận 50.' },
     { name: 'Bán gạch tại chỗ', detail: 'Sau mỗi lần hạ cấp công trình, chào bán gạch cho chủ đất với giá ngẫu nhiên từ 1 đến 1.000. Nếu mua, lần xây trả tiền tiếp theo trên ô đó giảm 50% và ô đất được bảo vệ vĩnh viễn khỏi hạ cấp do đối thủ hoặc sự kiện.' },
     { name: 'Tiền diễn xuất', detail: 'Mỗi lần nhập hồn, nạn nhân đoán hành động đầu tiên của máy là tung xúc xắc hay việc khác. Đúng thì họ nhận 50 từ ngân hàng. Sai thì bạn nhận 50 và thêm 1 linh khí, tối đa 3.' }

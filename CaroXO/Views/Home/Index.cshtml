@@ -9,6 +9,10 @@
     };
 }
 
+@section Styles {
+    <link rel="stylesheet" href="~/css/city-hud.css" asp-append-version="true" />
+}
+
 <main class="shell">
     <div id="lobby">
         <section class="hero" aria-labelledby="hero-title">
@@ -148,6 +152,7 @@
     </div>
 
     <section id="play" class="play" hidden aria-labelledby="game-title">
+        <div id="play-options">
         <a class="back-link" href="#tro-choi">← Sảnh trò chơi</a>
         <div class="play-head">
             <h1 id="game-title" tabindex="-1"></h1>
@@ -180,6 +185,7 @@
             <p id="duel-ai-notice" class="duel-ai-notice" role="status" hidden></p>
         </div>
         <div id="online-panel" class="online-panel" data-endpoint="@Url.Content("~/rooms")" data-pool-url="@Url.Action("Pool", "Home")"></div>
+        </div>
         <form id="city-character-picker" class="city-character-picker" aria-labelledby="city-character-heading" hidden>
             <header>
                 <h2 id="city-character-heading" tabindex="-1">Chọn nhân vật</h2>
@@ -207,7 +213,6 @@
                             <label><input type="checkbox" data-city-setting="sound"> Âm thanh</label>
                         </div>
                     </details>
-                    <p id="city-view-notice" class="city-view-notice" role="status"></p>
                 </div>
                 <section id="city-world-notice" class="city-world-notice" aria-labelledby="city-world-title" hidden>
                     <h2 id="city-world-title">Sự kiện thế giới</h2>
@@ -230,8 +235,6 @@
                 <div id="city-scene" class="city-scene" hidden>
                     <div class="city-viewport" role="group" aria-label="Phố Việt 3D">
                         <canvas tabindex="0" aria-label="Bàn Phố Việt 3D" aria-describedby="city-camera-help"></canvas>
-                        <div class="city-scene-title" aria-hidden="true">Phố Việt</div>
-                        <output class="city-roll-result" aria-hidden="true" hidden></output>
                         <output class="city-hover-tile" aria-hidden="true" hidden></output>
                         <details class="city-camera-menu">
                             <summary aria-label="Điều khiển camera" title="Điều khiển camera">
@@ -257,9 +260,6 @@
                                 <button type="button" class="city-camera-icon" data-camera="in" aria-label="Phóng to" title="Phóng to (+)">
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
                                 </button>
-                                <button type="button" class="city-camera-icon" data-camera="fullscreen" aria-pressed="false" aria-label="Toàn màn hình" title="Toàn màn hình (F)">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-                                </button>
                             </div>
                         </details>
                     </div>
@@ -272,6 +272,39 @@
                 <div id="board"></div>
             </div>
             <aside class="game-panel" id="game-panel" aria-label="Điều khiển ván chơi">
+                <div id="city-hud" hidden>
+                    <header class="city-hud-top">
+                        <button id="city-menu-button" class="city-hud-button" type="button" aria-haspopup="dialog">☰ <span>Menu</span></button>
+                        <button id="city-seats-button" class="city-hud-button city-seats-button" type="button" data-city-panel="info" aria-controls="city-board-panel" aria-expanded="false" aria-label="Thông tin người chơi"></button>
+                        <span id="city-match-clock" class="city-hud-clock" aria-label="Thời gian còn lại" hidden></span>
+                        <button id="city-fullscreen" class="city-hud-button city-fullscreen-button" type="button" aria-pressed="false" aria-label="Toàn màn hình" title="Toàn màn hình (F)">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+                        </button>
+                    </header>
+                    <p id="city-view-notice" class="city-view-notice" role="status"></p>
+                    <div class="city-dock" role="group" aria-label="Điều khiển bàn cờ">
+                        <button id="city-roll-button" class="city-hud-button city-primary-action" type="button" data-action="roll"><span aria-hidden="true">🎲</span> Tung xúc xắc</button>
+                        <button id="city-inventory-button" class="city-hud-button" type="button" data-city-panel="inventory" aria-controls="city-board-panel" aria-expanded="false">Túi đồ <span id="city-inventory-count" class="city-dock-count">0</span></button>
+                        <button id="city-trade-button" class="city-hud-button" type="button" data-action="trade" aria-haspopup="dialog">Giao dịch</button>
+                        <button class="city-hud-button" type="button" data-city-panel="stickers" aria-controls="city-board-panel" aria-expanded="false">Sticker</button>
+                        <button id="city-assets-button" class="city-hud-button" type="button" data-action="city-assets" aria-haspopup="dialog">Tài sản</button>
+                        <button type="button" class="city-hud-button" data-city-pause hidden>Tạm dừng</button>
+                    </div>
+                    <section id="city-board-panel" class="city-board-panel" aria-labelledby="city-board-panel-title" hidden>
+                        <header class="city-panel-head">
+                            <h2 id="city-board-panel-title"></h2>
+                            <button id="city-board-panel-close" type="button" class="city-hud-button" aria-label="Đóng bảng">×</button>
+                        </header>
+                        <div data-city-sheet="inventory">
+                            <div id="city-inventory-items" class="city-inventory-items"></div>
+                            <p id="city-inventory-description" class="city-inventory-description" aria-live="polite"></p>
+                            <button id="city-use-item" class="button button-light" type="button" data-action="item" hidden>Dùng vật phẩm</button>
+                        </div>
+                        <div data-city-sheet="info"></div>
+                        <div data-city-sheet="tile"></div>
+                        <div data-city-sheet="stickers"></div>
+                    </section>
+                </div>
                 <div class="turn-info" role="status" aria-atomic="true">
                     <p class="eyebrow" id="turn-tag">LƯỢT CHƠI</p>
                     <h2 id="turn-name"></h2>
@@ -288,7 +321,6 @@
                         <button type="button" class="button button-light" id="chess-pause-decline" data-action="chess-pause-answer" data-value="0" hidden>Từ chối</button>
                     </div>
                 </div>
-                <button type="button" class="button button-light" data-city-pause hidden>Tạm dừng</button>
                 <div id="game-info"></div>
                 <div id="game-actions" class="game-actions"></div>
                 <details id="game-stickers" class="game-stickers">
@@ -299,6 +331,13 @@
                 <div id="game-extra"></div>
             </aside>
         </div>
+        <dialog id="city-menu" class="guide city-game-dialog city-menu" aria-labelledby="city-menu-title">
+            <header class="dialog-head">
+                <h2 id="city-menu-title">Menu bàn chơi</h2>
+                <form method="dialog"><button type="submit" class="icon-button" aria-label="Đóng menu">×</button></form>
+            </header>
+            <div id="city-options-host"></div>
+        </dialog>
     </section>
     <div id="dice-overlay" class="dice-overlay" hidden aria-hidden="true">
         <div class="dice-card">

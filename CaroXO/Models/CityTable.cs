@@ -55,7 +55,7 @@ internal sealed class CityTable
         return nextDraft.ValueKind == JsonValueKind.Number ? Math.Min(nextStage, nextDraft.GetInt64()) : nextStage;
     }
 
-    public void Restart() => Update(Read("new", null, new
+    public void Restart() => Update(Read("new", _state.ValueKind == JsonValueKind.Undefined ? null : _state, new
     {
         count = _capacity, seed = RandomNumberGenerator.GetInt32(1, int.MaxValue)
     })!.Value);

@@ -1,5 +1,5 @@
 
-import { cityBottomlessBagPrice, cityItems, cityRandom, cityUpgrades, cityWorldDuration } from './city-roguelite.js';
+import { cityBottomlessBagPrice, cityItems, cityPlayerName, cityRandom, cityUpgrades, cityWorldDuration } from './city-roguelite.js';
 
 const ids = new Map(cityUpgrades.map(({ id }, index) => [id, index]));
 const person = game => game.players[game.turn];
@@ -370,7 +370,7 @@ export function coreTrade(game, offer, tiles) {
     const bonus = Math.floor(value / 10);
     const recipients = [game.turn, offer.partner].filter(seat => hasCityCore(game.players[seat], 'phi-moi-gioi'));
     for (const seat of recipients) game.players[seat].cash += bonus;
-    return recipients.length ? ' Phí môi giới · ' + recipients.map(seat => 'Người chơi ' + (seat + 1)).join(', ') +
+    return recipients.length ? ' Phí môi giới · ' + recipients.map(seat => cityPlayerName(game, seat)).join(', ') +
         ' nhận ' + bonus + ' mỗi người.' : '';
 }
 
@@ -482,7 +482,7 @@ export function coreChoices(game, selected, api) {
             (!state.lotPrediction || game.players[state.lotPrediction.seat].out)) {
             game.players.forEach((candidate, seat) => {
                 if (candidate.out) return;
-                const name = seat === game.turn ? 'Bạn' : 'Người chơi ' + (seat + 1);
+                const name = seat === game.turn ? 'Bạn' : cityPlayerName(game, seat);
                 offer(lotPrediction, 'Dự đoán ' + at.name + ' · ' + name, selected * game.players.length + seat);
             });
         }
@@ -744,7 +744,7 @@ export function coreProgress(game, seat, tiles) {
         ...(state.gambleOpen ? ['Canh bạc · Mua tài sản trước lần qua Khởi hành tiếp theo'] : []),
         ...(state.lotPrediction && !game.players[state.lotPrediction.seat].out ?
             ['Dự đoán ' + tiles[state.lotPrediction.index].name + ' · ' +
-                (state.lotPrediction.seat === seat ? 'Bạn' : 'Người chơi ' + (state.lotPrediction.seat + 1))] : []),
+                (state.lotPrediction.seat === seat ? 'Bạn' : cityPlayerName(game, state.lotPrediction.seat))] : []),
         ...(predictionResult ? [(predictionResult.won ? 'Đoán đúng ' : 'Đoán sai ') +
             tiles[predictionResult.index].name + (predictionResult.won ? ' · Nhận 200' : '')] : []),
         ...(state.exchangeLot != null && game.lots[state.exchangeLot]?.owner === seat ?

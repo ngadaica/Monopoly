@@ -6,6 +6,7 @@ import { cityMovement, cityPoint, citySideLength } from './city-layout.js?v=4';
 import { createCityModels, playerColors } from './city-3d-models.js?v=4';
 import { createCityEffects } from './city-effects.js?v=1';
 import { createCityCharacterModels } from './city-character-models.js';
+import { cityPlayerName } from './city-roguelite.js';
 
 const spacing = 1.34;
 const surface = .48;
@@ -60,7 +61,7 @@ function tileAtlas() {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
 
-    function paint(index, lot, haunted, stopSign, bomb) {
+    function paint(index, lot, haunted, stopSign, bomb, ownerName) {
         const tile = cityTiles[index];
         const owner = lot?.owner;
         const mortgaged = lot?.mortgaged;
@@ -117,7 +118,7 @@ function tileAtlas() {
             ctx.fillStyle = '#fff9e7';
             ctx.font = 'bold 21px "Segoe UI", sans-serif';
             const status = mortgaged ? ' · THẾ CHẤP' : lot.level === 5 ? ' · KHÁCH SẠN' : lot.level ? ' · ' + lot.level + ' NHÀ' : '';
-            ctx.fillText(haunted ? 'BỊ ÁM · CẤM XÂY' : 'NGƯỜI ' + (owner + 1) + status, 128, 232, 228);
+            ctx.fillText(haunted ? 'BỊ ÁM · CẤM XÂY' : ownerName + status, 128, 232, 228);
         }
         ctx.restore();
         texture.needsUpdate = true;
@@ -183,7 +184,7 @@ function createFloor(scene) {
     };
 }
 
-export function mountCityScene(viewport, { onTile: select, onFailure, onMovement, settings }) {
+export function mountCityScene(viewport, { onTile: select, onFailure, onMovement, onStep, settings }) {
     const canvas = viewport.querySelector('canvas');
     const tileHint = viewport.querySelector('.city-hover-tile');
     const boardLabel = canvas.getAttribute('aria-label');
@@ -349,6 +350,10 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
             const time = now - animation.start;
             const step = Math.min(Math.floor(time / animation.stepTime), animation.route.length - 1);
             const t = THREE.MathUtils.clamp(time / animation.stepTime - step, 0, 1);
+            if (t >= .7 && step !== animation.soundedStep && animation.route[step].hop === .19) {
+                animation.soundedStep = step;
+                onStep?.();
+            }
             const from = step === 0 ? animation.origin : destination(animation.route[step - 1].index, seat);
             const to = destination(animation.route[step].index, seat);
             object.position.lerpVectors(from, to, t);
@@ -652,9 +657,12 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
         }
         if (!pointer) {
             if (event.pointerType === 'touch') return;
-            const tile = cityTiles[pickedTile(event)];
+            const index = pickedTile(event);
+            const tile = cityTiles[index];
+            const ownerName = structures[index]?.ownerName;
             tileHint.hidden = !tile;
-            if (tile) tileHint.textContent = tile.name + ' · ' + (tile.price ? 'Giá ' + money.format(tile.price) : cityLabels[tile.kind]);
+            if (tile) tileHint.textContent = tile.name + ' · ' +
+                (ownerName ?? (tile.price ? 'Giá ' + money.format(tile.price) : cityLabels[tile.kind]));
             return;
         }
         if (pointer.id !== event.pointerId) return;
@@ -790,10 +798,14 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
                 const lot = game.lots[index];
                 const haunted = cityHauntedTurns(game, index) > 0;
                 const key = [lot?.owner, lot?.level, lot?.mortgaged, haunted].join('/');
+                const ownerName = lot?.owner == null ? null : cityPlayerName(game, lot.owner);
                 const stopSign = cityHasStopSign(game, index);
                 const bomb = cityHasBomb(game, index);
                 const bombChanged = bomb !== Boolean(current.bomb);
-                if (key !== current.key || stopSign !== current.stopSign || bombChanged) atlas.paint(index, lot, haunted, stopSign, bomb);
+                if (key !== current.key || ownerName !== current.ownerName || stopSign !== current.stopSign || bombChanged) {
+                    atlas.paint(index, lot, haunted, stopSign, bomb, ownerName);
+                }
+                current.ownerName = ownerName;
                 current.stopSign = stopSign;
                 if (bombChanged) {
                     current.bomb?.removeFromParent();

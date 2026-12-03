@@ -99,7 +99,8 @@ export function setupStickers(onSend, identifySeat) {
             toast.className = 'sticker-toast sticker-' + color;
             toast.innerHTML = '<span class="sticker-emoji" aria-hidden="true">' + emoji + '</span>' +
                 '<div><p class="sticker-sender"><span class="sticker-seat team-' + team + '" aria-hidden="true">' + mark +
-                '</span>' + label + '</p><p class="sticker-caption">' + text + '</p></div>';
+                '</span></p><p class="sticker-caption">' + text + '</p></div>';
+            toast.querySelector('.sticker-sender').append(label);
             if (stack.children.length >= 4) stack.firstElementChild.remove();
             stack.append(toast);
             window.setTimeout(() => toast.remove(), 3200);

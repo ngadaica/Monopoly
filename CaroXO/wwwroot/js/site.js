@@ -1,18 +1,19 @@
 import { newCaro, playCaro, undoCaro, caroSize } from './caro.js?v=2';
 import { newHorse, rollHorse, moveHorse, teamNames } from './horse.js?v=3';
 import {
-    newCity, cityActiveSeat, cityPossessedSeat, advanceCityPossession, applyCityMove, updateCityClock, validTrade, cityTiles,
+    newCityMatch, cityActiveSeat, cityPossessedSeat, advanceCityPossession, applyCityMove, updateCityClock, validTrade, cityTiles,
     cityCoreRollModes, cityCanPause, cityIsPaused, isCityPauseAction, cityForeclosureIndex, cityDiceCount
 } from './city.js?v=6';
 import { setupCityCoreDialog } from './city-core-view.js';
 import { setupCityCharacterPicker } from './city-character-picker.js';
+import { setupCityNamePicker } from './city-name-picker.js';
 import { cityArt } from './city-icons.js?v=2';
-import { cityCharacters, cityEvolutions, cityWorlds } from './city-roguelite.js';
-import { setupStickers } from './stickers.js?v=4';
-import { setupCityView } from './city-view.js?v=12';
-import { setupCityHud } from './city-hud.js?v=2';
-import { renderCaro, renderHorse, renderCity, setupTradeForm, setupCityAssetList, dieFaces } from './boards.js?v=17';
-import { createRoom, joinRoom, saveMember, loadMember, forgetMember, copyRoomInvite, RoomConnection } from './rooms.js?v=19';
+import { cityCharacters, cityEvolutions, cityPlayerName, cityWorlds } from './city-roguelite.js';
+import { setupStickers } from './stickers.js?v=5';
+import { setupCityView } from './city-view.js?v=14';
+import { setupCityHud } from './city-hud.js?v=4';
+import { renderCaro, renderHorse, renderCity, setupTradeForm, setupCityAssetList, dieFaces } from './boards.js?v=18';
+import { createRoom, joinRoom, saveMember, loadMember, forgetMember, copyRoomInvite, RoomConnection } from './rooms.js?v=20';
 import { newChess, playChess, claimChessDraw } from './chess-game.js?v=2';
 import { newXiangqi, playXiangqi } from './xiangqi-game.js?v=4';
 import { duelLayout } from './duel-art.js';
@@ -81,8 +82,9 @@ const play = document.querySelector('#play');
 const title = document.querySelector('#game-title');
 const board = document.querySelector('#board');
 const cityCharacterPicker = setupCityCharacterPicker(value => dispatch('character', { value }));
+const cityNamePicker = setupCityNamePicker(submitCityNames);
 const cityView = setupCityView(selectCityTile);
-const cityHud = setupCityHud(play);
+const cityHud = setupCityHud(play, cityView.sound);
 const cityCoreDialog = setupCityCoreDialog(submitCityCore);
 const duelView = setupDuelView(board, dispatch);
 const cardTableView = setupCardTableView();
@@ -246,7 +248,7 @@ function queueCityEvent(event, delay = 0) {
     }
 }
 
-function showCityEvent({ text, detail, kind = 'city', card, cards = [] }) {
+function showCityEvent({ text, detail, kind = 'city', card, cards = [], cue }) {
     kind = card?.kind ?? kind;
     const labels = { chance: 'Cơ hội', post: 'Khí vận', evolution: 'Kỹ năng tiến hóa', world: 'Sự kiện thế giới', city: 'Phố Việt' };
     const label = labels[kind];
@@ -262,17 +264,25 @@ function showCityEvent({ text, detail, kind = 'city', card, cards = [] }) {
     cityEventAnnouncement.textContent = card ? label + '. ' + card.title + '. ' + card.story + ' ' + card.detail :
         [text, detail].filter(Boolean).join('. ');
     cityEventOverlay.hidden = false;
+    cityView.sound(cue);
     cityEventTimer = setTimeout(dismissCityEvent, card ? 5700 : kind === 'city' ? 2300 : 4200);
 }
 
-function syncCityPresentation(feedback) {
+function syncCityPresentation(feedback, viewer, showSecrets, sharedScreen) {
     const notices = game.run?.evolutionNotices ?? [];
+    const personal = showSecrets ? game.players[viewer].run : null;
     const next = {
         notice: notices.at(-1)?.id ?? 0,
+        draft: game.run?.draft?.id ?? null,
+        evolved: Boolean(game.run?.evolved),
+        auction: game.auction?.index ?? null,
         world: game.run?.world,
         warning: game.run?.warning,
         paused: cityIsPaused(game),
-        finished: game.phase === 'over'
+        finished: game.phase === 'over',
+        viewer,
+        mission: personal?.mission,
+        completed: personal?.completed?.length
     };
     const previous = cityPresentation;
     cityPresentation = next;
@@ -280,19 +290,34 @@ function syncCityPresentation(feedback) {
     const delay = feedback?.dice ? 950 : 0;
     for (const notice of notices) {
         if (notice.id <= previous.notice) continue;
-        const [text, detail] = notice.text.split(' · ', 2);
-        queueCityEvent({ kind: 'evolution', text, detail }, delay);
+        const [text, ...parts] = notice.text.split(' · ');
+        const detail = parts.join(' · ');
+        queueCityEvent({ kind: 'evolution', text, detail, cue: 'skill' }, delay);
     }
     if (next.world !== previous.world && cityWorlds[next.world]) {
         const event = cityWorlds[next.world];
-        queueCityEvent({ kind: 'world', text: event.name, detail: event.detail }, delay);
+        queueCityEvent({ kind: 'world', text: event.name, detail: event.detail, cue: 'world-start' }, delay);
     }
     if (next.warning !== previous.warning && cityWorlds[next.warning]) {
         const event = cityWorlds[next.warning];
-        queueCityEvent({ kind: 'world', text: 'Vòng sau · ' + event.name, detail: event.detail }, delay);
+        queueCityEvent({ kind: 'world', text: 'Vòng sau · ' + event.name, detail: event.detail, cue: 'world-warning' }, delay);
     }
-    if (next.paused !== previous.paused) queueCityEvent({ text: next.paused ? 'Trận đấu đang tạm dừng' : 'Trận đấu tiếp tục' });
-    if (next.finished && !previous.finished && !feedback?.event && game.message) queueCityEvent({ text: game.message });
+    if (next.paused !== previous.paused) {
+        cityView.sound(next.paused ? 'city-pause' : 'city-resume');
+        queueCityEvent({ text: next.paused ? 'Trận đấu đang tạm dừng' : 'Trận đấu tiếp tục' });
+    }
+    if (next.auction !== null && next.auction !== previous.auction) {
+        cityView.sound('auction-open', feedback?.cue?.startsWith('auction-') ? 540 : 0);
+    }
+    if (next.draft !== null && next.draft !== previous.draft) cityView.sound('core-draft', feedback?.cue ? 390 : 0);
+    if (next.evolved && !previous.evolved) cityView.sound('evolution', feedback?.cue ? 420 : 0);
+    if (next.viewer === previous.viewer && (next.completed > previous.completed || previous.mission != null && next.mission === null)) {
+        cityView.sound('mission-complete', feedback?.dice ? 1750 : 375);
+    }
+    if (next.finished && !previous.finished) {
+        cityView.sound(sharedScreen || game.winner === viewer ? 'victory' : 'defeat', feedback ? (feedback.dice ? 2000 : 480) : 0);
+        if (!feedback?.event && game.message) queueCityEvent({ text: game.message });
+    }
 }
 
 function displayMoveFeedback(feedback) {
@@ -311,6 +336,7 @@ function displayMoveFeedback(feedback) {
 
 function resetGame(count, carryWinner = false) {
     cityCharacterPicker.update();
+    cityNamePicker.update();
     hideCityEvent();
     hideDiceRoll();
     stopComputer();
@@ -327,7 +353,13 @@ function resetGame(count, carryWinner = false) {
         game = connection || roomTarget ? null : cardRules.newGame(gameKey, count, shuffledDeck(), winner);
         cardRevealSeat = null;
         cardTableView.reset();
-    } else game = isCity() ? newCity(count, true, citySeed(), !againstComputer && !connection) : games[gameKey].make(count);
+    } else if (isCity()) {
+        game = newCityMatch(count, citySeed(), {
+            sharedScreen: !againstComputer && !connection && !roomTarget,
+            computer: againstComputer,
+            names: carryWinner ? game?.players.map(player => player.name) : undefined
+        });
+    } else game = games[gameKey].make(count);
     if (isChess() && !connection && !roomTarget) startChessTurn(game, performance.now());
     selected = 0;
     if (tradeDialog.open) tradeDialog.close();
@@ -437,7 +469,7 @@ function applyMove(type, data, roll, seat, chessAt = isChess() ? performance.now
     }
     if (!transition(type, data, roll, seat)) return null;
     if (isChess() && (type === 'duel-move' || type === 'restart')) startChessTurn(game, chessAt);
-    return { dice: type === 'roll' ? [game.die] : null, event: null };
+    return { dice: type === 'roll' ? [game.die] : null, event: null, cue: type === 'restart' ? 'restart' : null };
 }
 
 function localMove(type, data, seat) {
@@ -461,6 +493,18 @@ function localMove(type, data, seat) {
 
 function coreViewer() {
     return connection?.member.seat ?? (againstComputer ? 0 : cityActiveSeat(game));
+}
+
+function submitCityNames(names) {
+    if (!isCity() || game.phase !== 'names') return;
+    if (connection) {
+        if (roomCanSend() && !game.players[connection.member.seat].name) {
+            connection.send('city-name', { name: names[0] });
+        }
+    } else if (!roomTarget) {
+        if (againstComputer) localMove('city-name', { name: names[0] }, 0);
+        else localMove('city-names', { names }, 0);
+    }
 }
 
 function submitCityCore(type, value) {
@@ -576,6 +620,7 @@ function renderGameModes() {
 }
 
 function seatName(seat) {
+    if (isCity()) return cityPlayerName(game, seat);
     if (gameKey === 'caro') return seat === 0 ? 'Quân X' : 'Quân O';
     if (gameKey === 'ca-ngua') return 'Đội ' + teamNames[game.teams[seat]];
     if (isDuel()) return 'Quân ' + duelLayout(gameKey).sides[seat].toLowerCase();
@@ -590,7 +635,7 @@ function cardSeatName(seat, total) {
 
 function stickerIdentity(seat) {
     return {
-        label: isCards() ? cardSeatName(seat, connection?.member.capacity ?? game?.hands?.length ?? gameCount()) :
+        label: isCity() ? seatName(seat) : isCards() ? cardSeatName(seat, connection?.member.capacity ?? game?.hands?.length ?? gameCount()) :
             againstComputer ? (seat === computerSeat ? 'Máy' : 'Bạn') : seatName(seat),
         team: gameKey === 'ca-ngua' ? game.teams[seat] : seat,
         mark: gameKey === 'caro' ? (seat === 0 ? 'X' : 'O') : seat + 1
@@ -604,10 +649,11 @@ function drawOnline() {
     const previousCode = oldInput?.value;
     if (connection) {
         const { member, players } = connection;
-        onlinePanel.innerHTML = '<div><p class="online-heading">Phòng <strong>' + member.code + '</strong> <span class="online-seat">' +
-            seatName(member.seat) + '</span></p><p class="online-message" role="status"></p></div><div class="online-tools">' +
+        onlinePanel.innerHTML = '<div><p class="online-heading">Phòng <strong>' + member.code + '</strong> <span class="online-seat"></span>' +
+            '</p><p class="online-message" role="status"></p></div><div class="online-tools">' +
             '<button class="button button-light" data-action="copy">Sao chép liên kết</button>' +
             '<button class="button button-light" data-action="leave">Rời bàn</button></div>';
+        onlinePanel.querySelector('.online-seat').textContent = seatName(member.seat);
         onlinePanel.querySelector('.online-message').textContent = roomMessage ||
             (players < member.capacity ? 'Đang chờ người chơi · ' + players + '/' + member.capacity : 'Đã đủ người · ' + players + '/' + member.capacity);
     } else {
@@ -638,12 +684,16 @@ async function sendSticker(stickerId) {
     const room = connection;
     if (!room) {
         stickers.show({ seat: againstComputer ? 0 : activeSeat(), stickerId });
+        if (isCity()) cityView.sound('sticker');
         if (againstComputer) {
             clearTimeout(stickerReplyTimer);
             const reply = computerStickerReplies[stickerReplyIndex++ % computerStickerReplies.length];
             const replySeat = isCards() ? Math.max(1, activeSeat()) : computerSeat;
             stickerReplyTimer = setTimeout(() => {
-                if (location.hash.slice(1) === route) stickers.show({ seat: replySeat, stickerId: reply });
+                if (location.hash.slice(1) === route) {
+                    stickers.show({ seat: replySeat, stickerId: reply });
+                    if (isCity()) cityView.sound('sticker');
+                }
             }, 650);
         }
         return;
@@ -710,14 +760,14 @@ function resetCityEvolutionNotice() {
 function showCityEvolutionNotice() {
     if (!game.run?.evolved || cityEvolutionShown || game.run.draft || game.phase === 'over') return;
     cityEvolutionShown = true;
-    cityEvolutionList.replaceChildren(...game.players.flatMap(player => {
+    cityEvolutionList.replaceChildren(...game.players.flatMap((player, seat) => {
         const character = cityCharacters[player.run.character];
         const evolution = cityEvolutions[player.run.character];
         if (!character || player.out) return [];
         const item = document.createElement('li');
         const title = document.createElement('strong');
         const description = document.createElement('p');
-        title.textContent = character.name + ' · ' + evolution.name;
+        title.textContent = seatName(seat) + ' · ' + character.name + ' · ' + evolution.name;
         description.textContent = evolution.detail;
         item.append(title, description);
         return [item];
@@ -753,12 +803,35 @@ function syncCityForeclosurePreview() {
     return true;
 }
 
+function renderCityNamePicker() {
+    if (!isCity() || game.phase !== 'names' || roomTarget && !connection) {
+        cityNamePicker.update();
+        return;
+    }
+    if (connection) {
+        const seat = connection.member.seat;
+        const waiting = !connection.city?.state || connection.players < connection.member.capacity;
+        const named = game.players[seat].name;
+        cityNamePicker.update({ open: true, seats: waiting || named ? [] : [{ seat, label: 'Tên của bạn' }],
+            allowed: !waiting && !named && roomCanSend(), taken: game.players.flatMap(player => player.name ? [player.name] : []),
+            message: roomMessage || (waiting ? 'Đang chờ đủ người vào phòng.' : named ?
+                'Đã lưu tên ' + named + '. Đang chờ những người còn lại.' : 'Tên này sẽ hiển thị cho cả phòng.') });
+        return;
+    }
+    cityNamePicker.update({ open: true, allowed: true,
+        seats: againstComputer ? [{ seat: 0, label: 'Tên của bạn' }] :
+            game.players.map((_, seat) => ({ seat, label: 'Người chơi ' + (seat + 1) })),
+        taken: againstComputer ? [cityPlayerName(game, computerSeat)] : [],
+        message: againstComputer ? 'Nhập tên trước khi chọn nhân vật.' : 'Nhập tên theo thứ tự chỗ ngồi.' });
+}
+
 function draw(feedback, snap = false) {
     if (isChess() && !connection && !roomTarget) expireChessTurn(game, chessNow());
     stickers.sync(gameKey, canSendSticker());
     const showForeclosure = isCity() && syncCityForeclosurePreview();
     const allowed = controlsAllowed();
     renderCityPauseControls();
+    renderCityNamePicker();
     const focused = document.activeElement;
     const focusAction = focused.closest('#board, #game-panel, #online-panel') && focused.dataset.action;
     const focusValue = focused.dataset.value;
@@ -770,7 +843,7 @@ function draw(feedback, snap = false) {
         const seat = cityActiveSeat(game);
         const waitingForRoom = roomTarget && (!connection || !connection.city?.state ||
             connection.players < connection.member.capacity);
-        const label = againstComputer ? seat === 0 ? 'Bạn' : 'Máy' : seatName(seat);
+        const label = seatName(seat);
         const message = waitingForRoom ? 'Đang chờ đủ người vào phòng.' :
             allowed ? label + ' · Chọn một nhân vật để xác nhận.' : 'Đang chờ ' + label + ' chọn nhân vật.';
         cityCharacterPicker.update({ open: true, turn: seat, message, allowed: allowed && !waitingForRoom });
@@ -795,7 +868,8 @@ function draw(feedback, snap = false) {
         const viewer = againstComputer ? 0 : connection?.member.seat ?? activeSeat();
         const sharedScreen = !connection && !againstComputer;
         if (sharedScreen && citySecretsSeat !== viewer) citySecretsSeat = null;
-        renderCity(game, selected, allowed, viewer, againstComputer, !sharedScreen || citySecretsSeat === viewer, sharedScreen);
+        const showSecrets = !sharedScreen || citySecretsSeat === viewer;
+        renderCity(game, selected, allowed, viewer, againstComputer, showSecrets, sharedScreen);
         cityHud.updateInventory(game, viewer, allowed, selected);
         if (enteringMission) document.querySelector('#game-actions button:enabled')?.focus({ preventScroll: true });
         cityView.update(game, selected, feedback, snap || snapCity);
@@ -808,7 +882,7 @@ function draw(feedback, snap = false) {
             !cityIsPaused(game) && (connection ? roomCanSend() : !roomTarget),
             cityCoreRollModes(game, seat));
         showCityEvolutionNotice();
-        syncCityPresentation(feedback);
+        syncCityPresentation(feedback, viewer, showSecrets, sharedScreen);
         refreshCityClock();
     }
     if (connection) play.querySelector('[data-action="undo"]')?.remove();
@@ -874,10 +948,12 @@ function connect(member) {
             const snapshot = room.city;
             let feedback = null;
             let snap = false;
+            let restarted = false;
             if (snapshot?.state && cityRevision !== room.revision) {
                 snap = cityRevision === null || cityMatchRevision !== snapshot.matchRevision || room.revision > cityRevision + 1;
                 feedback = !snap && snapshot.hasMove ? snapshot.state.lastFeedback : null;
                 if (cityMatchRevision !== snapshot.matchRevision) {
+                    restarted = cityMatchRevision !== null;
                     resetCityEvolutionNotice();
                     resetCityForeclosurePreview();
                     cityPresentation = null;
@@ -897,6 +973,7 @@ function connect(member) {
             }
             roomMessage = '';
             draw(feedback, snap);
+            if (restarted) cityView.sound('restart');
             if (feedback) displayMoveFeedback(feedback);
             return;
         }
@@ -937,7 +1014,10 @@ function connect(member) {
         }
         draw();
     }, received => {
-        if (connection === room) received.forEach(stickers.show);
+        if (connection === room) {
+            received.forEach(stickers.show);
+            if (isCity() && received.length) cityView.sound('sticker');
+        }
     });
     connection = room;
     resetGame(member.capacity);
@@ -1007,6 +1087,7 @@ function showRoute() {
     resetCityEvolutionNotice();
     resetCityForeclosurePreview();
     cityCharacterPicker.update();
+    cityNamePicker.update();
     chessClock.hidden = true;
     stopComputer();
     againstComputer = false;
@@ -1070,7 +1151,7 @@ function showRoute() {
     }
     window.scrollTo(0, 0);
     if (isCity() && roomTarget && !member) cityHud.openMenu();
-    else if (document.querySelector('#city-character-picker').hidden) {
+    else if (document.querySelector('#city-character-picker').hidden && document.querySelector('#city-name-picker').hidden) {
         if (isCity()) cityHud.focus();
         else title.focus({ preventScroll: true });
     }
@@ -1120,7 +1201,7 @@ play.addEventListener('click', async event => {
         refreshAssetList = setupCityAssetList(game, tradeDialog, Number(value), index => {
             selectCityTile(index);
             document.querySelector('.tile-details h3')?.focus();
-        }, againstComputer);
+        });
     } else if (type === 'city-reveal') {
         if (!controlsAllowed() || !isCity() || connection || againstComputer) return;
         citySecretsSeat = citySecretsSeat === activeSeat() ? null : activeSeat();
@@ -1137,7 +1218,7 @@ play.addEventListener('click', async event => {
             if (game !== draftGame || game.turn !== sender || game.tradeOffer || !controlsAllowed() || !validTrade(game, data)) return false;
             dispatch('trade-offer', data);
             return true;
-        }, againstComputer);
+        });
     } else {
         dispatch(type, ['evolution-build', 'permit-build'].includes(type) ? { index: Number(button.dataset.index) } :
             type === 'manage' ? { value, index: Number(button.dataset.index ?? selected) } :

@@ -146,9 +146,9 @@ public sealed class GameRoom
             if (seat < 0) return 403;
             var now = DateTimeOffset.UtcNow;
             TickCity(now);
-            // Seats can answer the same draft concurrently. CityTable validates the draft and offer IDs.
-            var coreAction = IsCity && type is ("upgrade" or "refresh");
-            if (_members.Count < _capacity || revision < 0 || revision > Revision || (revision != Revision && !coreAction)) return 409;
+            // CityTable validates name and draft submissions per seat, even if another seat just submitted.
+            var independentCityAction = IsCity && type is ("city-name" or "upgrade" or "refresh");
+            if (_members.Count < _capacity || revision < 0 || revision > Revision || (revision != Revision && !independentCityAction)) return 409;
             if (type == "restart" && seat != 0) return 403;
             if (Revision >= MaxMoves) return 422;
             if (_city is not null)

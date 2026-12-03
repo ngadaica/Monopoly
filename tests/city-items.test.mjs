@@ -41,7 +41,7 @@ test('the key sends a selected opponent to jail and leaves its owner free to rol
     assert.deepEqual(cityItemChoices(game, 0).map(({ value }) => value), [2]);
     assert.equal(use(game, 'key', 10, 0), null);
     assert.equal(use(game, 'key', 10, 1), null);
-    assert.ok(use(game, 'key', 10, 2));
+    assert.equal(use(game, 'key', 10, 2)?.cue, 'item-key');
     assert.equal(actor.jail, 0);
     assert.equal(target.jail, 1);
     assert.equal(target.position, 10);
@@ -97,11 +97,11 @@ test('dividends pay for existing houses and count a hotel as a hotel', () => {
 test('a bomb ignores passers-by, triggers once on landing, and skips two of the victim’s turns', () => {
     const game = ready();
     give(game, 'bomb');
-    assert.ok(use(game, 'bomb', 6));
+    assert.equal(use(game, 'bomb', 6)?.cue, 'item-bomb');
     assert.ok(cityHasBomb(game, 6));
     finish(game);
     game.players[1].position = 4;
-    assert.ok(play(game, 'roll', {}, [1, 3]));
+    assert.notEqual(play(game, 'roll', {}, [1, 3]).arrivalCue, 'bomb-hit');
     assert.ok(cityHasBomb(game, 6));
     assert.equal(game.players[1].position, 8);
     finish(game);
@@ -109,6 +109,7 @@ test('a bomb ignores passers-by, triggers once on landing, and skips two of the 
     victim.position = 2;
     const result = play(game, 'roll', {}, [2, 2]);
     assert.match(result.event.text, /BOM!/);
+    assert.equal(result.arrivalCue, 'bomb-hit');
     assert.equal(victim.position, 6);
     assert.equal(game.lots[6].owner, null);
     assert.equal(cityHasBomb(game, 6), false);

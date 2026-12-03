@@ -3,7 +3,7 @@ import { cityItems } from './city-roguelite.js';
 
 const panelTitles = { inventory: 'Túi vật phẩm', info: 'Thông tin bàn chơi', tile: 'Ô đang chọn', stickers: 'Sticker' };
 
-export function setupCityHud(play) {
+export function setupCityHud(play, sound) {
     const hud = play.querySelector('#city-hud');
     const panel = hud.querySelector('#city-board-panel');
     const heading = panel.querySelector('h2');
@@ -75,14 +75,21 @@ export function setupCityHud(play) {
         const available = canUse(index);
         const useLabel = selectedTile && item.id === 'bomb' ? 'Đặt BOM tại ' + selectedTile.name :
             selectedTile && item.id === 'permit' ? 'Xây miễn phí tại ' + selectedTile.name : 'Dùng vật phẩm';
-        const actions = (options.length ? options : [{ label: useLabel }]).map(option =>
-            '<button class="button button-light" type="button" data-action="item" data-value="' + index + '"' +
-            (option.value === undefined ? '' : ' data-item-choice="' + option.value + '"') +
-            (available ? '' : ' disabled') + '>' + option.label + '</button>').join('');
-        if (actionMarkup !== actions) {
-            itemActions.innerHTML = actions;
-            actionMarkup = actions;
-        }
+        const actions = options.length ? options : [{ label: useLabel }];
+        const key = JSON.stringify([index, available, actions]);
+        if (actionMarkup === key) return;
+        itemActions.replaceChildren(...actions.map(option => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'button button-light';
+            button.dataset.action = 'item';
+            button.dataset.value = index;
+            if (option.value !== undefined) button.dataset.itemChoice = option.value;
+            button.disabled = !available;
+            button.textContent = option.label;
+            return button;
+        }));
+        actionMarkup = key;
     }
 
     inventory.addEventListener('pointerover', event => {
@@ -96,11 +103,13 @@ export function setupCityHud(play) {
         });
     }
     for (const button of buttons) button.addEventListener('click', () => {
+        sound('panel');
         if (activePanel === button.dataset.cityPanel) closePanel();
         else showPanel(button.dataset.cityPanel, button);
     });
     panel.querySelector('#city-board-panel-close').addEventListener('click', closePanel);
     menuButton.addEventListener('click', () => {
+        sound('panel');
         showPanel(null);
         menu.showModal();
     });

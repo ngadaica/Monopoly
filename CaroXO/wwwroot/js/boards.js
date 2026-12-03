@@ -9,7 +9,7 @@ import {
 } from './city.js?v=6';
 import {
     cityCharacters, cityGhost, cityItems, cityMissions, cityUpgrades,
-    cityTraits, cityWorlds, cityEvolutions
+    cityTraits, cityWorlds, cityEvolutions, cityPlayerName
 } from './city-roguelite.js';
 import { cityIcon, cityArt, cityPlayerPieces } from './city-icons.js?v=2';
 
@@ -172,18 +172,19 @@ function cityMortgageLabel(lot) {
     return remaining ? 'Thế chấp · Còn ' + remaining + ' lần qua Khởi hành' : 'Đến hạn chuộc';
 }
 
-const cityPlayerName = (seat, againstComputer) => againstComputer ? (seat === 0 ? 'Bạn' : 'Máy') : 'Người chơi ' + (seat + 1);
+const escapeText = text => text.replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[character]));
+const cityNameHtml = (game, seat) => escapeText(cityPlayerName(game, seat));
 
 const choiceLabel = (title, detail) => '<span><b>' + title + '</b><small>' + detail + '</small></span>';
 
-function cityActions(game, allowed, tradeOffer, againstComputer, viewer, showSecrets, selected) {
-    if (tradeOffer) return cityTradeReview(game, tradeOffer, allowed, againstComputer);
+function cityActions(game, allowed, tradeOffer, showSecrets, selected) {
+    if (tradeOffer) return cityTradeReview(game, tradeOffer, allowed);
     const player = game.players[game.turn];
     const make = (name, label, options = {}) => action(name, label, { ...options, disabled: !allowed || options.disabled });
     const options = (title, content) => '<section class="city-run-choices"><h3>' + title + '</h3><div>' + content + '</div></section>';
     const evolution = cityEvolutionDecision(game);
     if (evolution) return options(evolution.title, '<p>' + evolution.detail + '</p>' +
-        evolution.options.map(({ value, label }) => make('evolution', label, { value, light: value === -1 })).join(''));
+        evolution.options.map(({ value, label }) => make('evolution', escapeText(label), { value, light: value === -1 })).join(''));
     switch (game.phase) {
         case 'character': return '';
         case 'mission':
@@ -212,8 +213,8 @@ function cityActions(game, allowed, tradeOffer, againstComputer, viewer, showSec
             (cityCanUseEvolutionBuild(game, selected) ? make('evolution-build', 'Xây miễn phí · Hàng xóm ký tên', { index: selected, light: true }) : '') +
             (cityCanUsePermitBuild(game, selected) ? make('permit-build', 'Xây miễn phí · Phiếu xây dựng', { index: selected, light: true }) : '') +
             citySkillTargets(game, selected).map(value => make('skill',
-                player.run.character === 4 ? (game.run.evolved ? cityEvolutions[4].name : 'Trộm tối đa ' + cityCharacters[4].steal) + ' · ' + cityPlayerName(value, againstComputer) :
-                    player.run.character === cityGhost ? 'Nhập hồn · ' + cityPlayerName(value, againstComputer) + ' · 2 linh khí' :
+                player.run.character === 4 ? (game.run.evolved ? cityEvolutions[4].name : 'Trộm tối đa ' + cityCharacters[4].steal) + ' · ' + cityNameHtml(game, value) :
+                    player.run.character === cityGhost ? 'Nhập hồn · ' + cityNameHtml(game, value) + ' · 2 linh khí' :
                         game.run.evolved && player.run.character === 3 ? 'Vay 500, trả 550 sau 5 lượt' : cityCharacters[player.run.character].skill,
                 { value, light: true })).join('');
         case 'buy': return make('buy', 'Mua · ' + number(cityPurchasePrice(game, player.position)), { icon: cityTiles[player.position].kind, disabled: player.cash < cityPurchasePrice(game, player.position) }) +
@@ -229,9 +230,9 @@ function cityActions(game, allowed, tradeOffer, againstComputer, viewer, showSec
             const cash = game.players[auction.current].cash;
             const floor = auction.foreclosure ? '<p>Hết hạn chuộc · Giá gốc ' + number(cityTiles[auction.index].price) + '</p>' :
                 auction.floor ? '<p>Giá sàn ' + number(auction.floor) + (auction.priorityBuyer == null ? '' :
-                ' · ' + cityPlayerName(auction.priorityBuyer, againstComputer) + ' được mua nếu giá chốt thấp hơn') + '</p>' : '';
+                ' · ' + cityNameHtml(game, auction.priorityBuyer) + ' được mua nếu giá chốt thấp hơn') + '</p>' : '';
             return '<div class="auction-details"><h3>Đấu giá · ' + cityTiles[auction.index].name + '</h3><p>Giá hiện tại ' +
-                number(auction.bid) + (auction.leader === null ? '' : ' · ' + cityPlayerName(auction.leader, againstComputer)) + '</p>' + floor + '</div>' +
+                number(auction.bid) + (auction.leader === null ? '' : ' · ' + cityNameHtml(game, auction.leader)) + '</p>' + floor + '</div>' +
                 make('bid', 'Đặt giá ' + number(bid), { value: bid, disabled: cash < bid }) +
                 (auction.floor > bid ? make('bid', 'Đặt giá sàn ' + number(auction.floor), { value: auction.floor, disabled: cash < auction.floor, light: true }) : '') +
                 make('bid', 'Bỏ đấu giá', { value: 0, light: true });
@@ -256,7 +257,7 @@ function cityDetails(game, index, allowed, viewer) {
     const icons = { build: lot?.level === 4 ? 'hotel' : 'build', sell: lot?.level === 5 ? 'hotel' : 'house' };
     const tileIcon = cityPropertyArt(item, lot);
     const owner = lot?.owner == null ? '' : '<p class="city-detail-owner">' +
-        cityOwnerIcon(lot.owner) + '<span>Chủ sở hữu · Người chơi ' + (lot.owner + 1) + '</span></p>';
+        cityOwnerIcon(lot.owner) + '<span>Chủ sở hữu · ' + cityNameHtml(game, lot.owner) + '</span></p>';
     const trait = cityTraits[lot?.trait];
     const haunted = cityHauntedTurns(game, index);
     const canAddTrait = game.run && game.phase === 'roll' && lot?.owner === game.turn && item.kind === 'land' && !lot.mortgaged && !trait;
@@ -273,28 +274,28 @@ function cityDetails(game, index, allowed, viewer) {
             choiceLabel(entry.name + ' · 130', entry.detail), { value, light: true, disabled: !allowed || game.players[game.turn].cash < 130 })).join('') + '</div>' : '') + '</section>';
 }
 
-function tradeTransfer(from, to, cash, lot, pass, againstComputer) {
-    return '<div class="city-trade-transfer"><span>' + cityPlayerName(from, againstComputer) + ' gửi cho ' +
-        cityPlayerName(to, againstComputer).toLowerCase() + '</span>' +
+function tradeTransfer(game, from, to, cash, lot, pass) {
+    return '<div class="city-trade-transfer"><span>' + cityNameHtml(game, from) + ' gửi cho ' +
+        cityNameHtml(game, to) + '</span>' +
         '<b>' + (cash ? number(cash) + ' tiền' : '0 tiền') + '</b><small>' +
         (lot >= 0 ? cityTiles[lot].name : 'Không kèm lô đất') + (pass >= 0 ? ' · Thẻ ra tù' : '') + '</small></div>';
 }
 
-function cityTradeReview(game, offer, allowed, againstComputer) {
+function cityTradeReview(game, offer, allowed) {
     return '<section class="city-trade-review" aria-label="Đề nghị đang chờ"><h3>Duyệt đề nghị</h3>' +
-        '<div class="city-trade-sides">' + tradeTransfer(game.turn, offer.partner, offer.cash, offer.lot, offer.pass, againstComputer) +
-        tradeTransfer(offer.partner, game.turn, offer.receiveCash, offer.receiveLot, offer.receivePass, againstComputer) + '</div>' +
+        '<div class="city-trade-sides">' + tradeTransfer(game, game.turn, offer.partner, offer.cash, offer.lot, offer.pass) +
+        tradeTransfer(game, offer.partner, game.turn, offer.receiveCash, offer.receiveLot, offer.receivePass) + '</div>' +
         (offer.coreShare ? '<p>Đổi chủ, giữ dòng tiền · Người bán nhận 50% của hai khoản thuê kế tiếp, tối đa 120.</p>' : '') +
         '<div class="city-trade-review-actions">' +
         action('trade-answer', 'Chấp nhận', { value: 1, disabled: !allowed }) +
         action('trade-answer', 'Từ chối', { value: 0, disabled: !allowed, light: true }) + '</div></section>';
 }
 
-function cityLastRoll(roll, againstComputer) {
+function cityLastRoll(game, roll) {
     if (!roll) return '';
     const { dice: values, seat } = roll;
     return '<section class="city-last-roll" aria-label="Kết quả xúc xắc gần nhất"><div><b>Xúc xắc gần nhất</b>' +
-        '<small>' + cityPlayerName(seat, againstComputer) + '</small></div><div class="city-last-roll-faces" aria-hidden="true">' +
+        '<small>' + cityNameHtml(game, seat) + '</small></div><div class="city-last-roll-faces" aria-hidden="true">' +
         dieFaces(values) + '</div><strong>' + values.join(' + ') + ' = ' + (values[0] + values[1]) + '</strong></section>';
 }
 
@@ -341,7 +342,7 @@ function renderCityPlayerStatus(game, viewer, allowed, showSecrets, sharedScreen
         (player.upgrades.length ? player.upgrades.map(id => '<details data-city-status-detail="core-' + id + '"><summary>' + cityUpgrades[id].name +
             '</summary><p>' + cityUpgrades[id].detail + '</p></details>').join('') : '<p>Chưa có lõi</p>') +
         (progress.length ? '<details data-city-status-detail="progress"><summary>Tiến độ lõi</summary>' +
-            progress.map(line => '<p>' + line + '</p>').join('') + '</details>' : '') +
+            progress.map(line => '<p>' + escapeText(line) + '</p>').join('') + '</details>' : '') +
         (earlyNews && showSecrets ? '<p><b>Phóng viên khu phố · Vòng ' + (run.round + 2) + '</b><br>' +
             earlyNews.name + ' · ' + earlyNews.detail + '</p>' : '') + '</section>';
 
@@ -388,12 +389,12 @@ export function renderCity(game, selected, allowed, assetSeat, againstComputer, 
     cityClock.hidden = !game.run?.deadline || finished;
     const seats = game.players.map((player, index) =>
         '<span class="city-hud-seat team-' + index + (seat === index ? ' active' : '') + '">' +
-        '<span>' + cityPlayerName(index, againstComputer) + '</span><strong>' + (player.out ? 'Phá sản' : number(player.cash)) + '</strong></span>'
+        '<span>' + cityNameHtml(game, index) + '</span><strong>' + (player.out ? 'Phá sản' : number(player.cash)) + '</strong></span>'
     ).join('');
     if (citySeats.innerHTML !== seats) citySeats.innerHTML = seats;
-    const phasePrompt = { character: 'Chọn nhân vật để bắt đầu.', mission: 'Chọn một nhiệm vụ bí mật.',
+    const phasePrompt = { names: 'Đặt tên để bắt đầu.', character: 'Chọn nhân vật để bắt đầu.', mission: 'Chọn một nhiệm vụ bí mật.',
         upgrade: 'Chọn một lõi để tiếp tục.', 'core-choice': 'Chọn cách dùng lõi.', roll: 'Tung xúc xắc để đi.' };
-    renderStatus(paused ? 'Đang tạm dừng' : cityPlayerName(finished ? game.winner : seat, againstComputer) + (finished ? ' thắng' : ''),
+    renderStatus(paused ? 'Đang tạm dừng' : cityPlayerName(game, finished ? game.winner : seat) + (finished ? ' thắng' : ''),
         paused ? 'Thời gian trận đấu đã dừng.' :
         possessed !== null ? 'Máy đang điều khiển lượt này thay Hồn Ma Khu Phố.' :
         tradeOffer ? (allowed ? 'Xem hai bên chuyển gì trước khi trả lời.' : 'Đang chờ người nhận trả lời đề nghị.') :
@@ -404,12 +405,12 @@ export function renderCity(game, selected, allowed, assetSeat, againstComputer, 
         holdings[lot.owner].count++;
         if (lot.mortgaged) holdings[lot.owner].mortgaged++;
     }
-    info.innerHTML = cityLastRoll(game.lastRoll, againstComputer) + '<div class="player-list" aria-label="Tiền và tài sản người chơi">' + game.players.map((player, i) => {
+    info.innerHTML = cityLastRoll(game, game.lastRoll) + '<div class="player-list" aria-label="Tiền và tài sản người chơi">' + game.players.map((player, i) => {
         const { count, mortgaged } = holdings[i];
         const properties = count + ' tài sản' + (mortgaged ? ' · ' + mortgaged + ' thế chấp' : '');
         return '<div class="player-row city-player-row team-' + i + (seat === i ? ' active' : '') + '">' +
             '<span class="city-seat-marker" aria-hidden="true">' + (i + 1) + '</span>' +
-            '<div><b>' + cityPlayerName(i, againstComputer) + '</b><small>' + properties +
+            '<div><b>' + cityNameHtml(game, i) + '</b><small>' + properties +
             (cityCharacters[player.run?.character] ? ' · ' + cityCharacters[player.run.character].name : '') +
             (player.run?.possession && !finished ? ' · <span class="city-haunt-notice">' +
                 (game.turn === i && player.run.turns >= player.run.possession.turn ? 'Đang bị nhập' : 'Sắp bị nhập') + '</span>' : '') +
@@ -420,10 +421,10 @@ export function renderCity(game, selected, allowed, assetSeat, againstComputer, 
     const coreActions = allowed && !game.evolutionPrompt ? cityCoreActions(game, selected) : [];
     actions.toggleAttribute('data-city-decision', Boolean(tradeOffer || game.evolutionPrompt ||
         ['mission', 'shop', 'core-choice', 'reroll', 'debt', 'mortgage-due'].includes(game.phase)));
-    actions.innerHTML = cityActions(game, allowed, tradeOffer, againstComputer, assetSeat, showSecrets, selected) +
+    actions.innerHTML = cityActions(game, allowed, tradeOffer, showSecrets, selected) +
         (coreActions.length ? '<div class="city-core-actions" aria-label="Thao tác lõi">' + coreActions.map(({ id, label, value }) =>
             '<button class="button button-light" type="button" data-action="city-core" data-core-action="' + id +
-            '" data-value="' + value + '">' + label + '</button>').join('') + '</div>' : '');
+            '" data-value="' + value + '">' + escapeText(label) + '</button>').join('') + '</div>' : '');
     extra.innerHTML = cityDetails(game, selected, allowed && !tradeOffer && !game.evolutionPrompt, assetSeat);
 }
 
@@ -432,7 +433,7 @@ function cityDialogHeader(title) {
         '<form method="dialog"><button class="icon-button" aria-label="Đóng">×</button></form></div>';
 }
 
-export function setupTradeForm(game, dialog, onOffer, againstComputer) {
+export function setupTradeForm(game, dialog, onOffer) {
     const partners = game.players.flatMap((player, seat) => !player.out && seat !== game.turn ? [seat] : []);
     const options = seat => '<option value="-1">Không chọn</option>' + tradableCity(game, seat).map(index =>
         '<option value="' + index + '">' + cityTiles[index].name + ' · Giá gốc ' + number(cityTiles[index].price) + '</option>').join('');
@@ -440,7 +441,7 @@ export function setupTradeForm(game, dialog, onOffer, againstComputer) {
         '<option value="' + index + '">' + (kind === 'chance' ? 'Cơ hội' : 'Khí vận') + '</option>').join('');
     dialog.innerHTML = cityDialogHeader('Đề nghị giao dịch') +
         '<form class="trade-form"><label class="trade-partner">Giao dịch với<select name="partner" autofocus>' +
-        partners.map(i => '<option value="' + i + '">' + cityPlayerName(i, againstComputer) + '</option>').join('') + '</select></label>' +
+        partners.map(i => '<option value="' + i + '">' + cityNameHtml(game, i) + '</option>').join('') + '</select></label>' +
         '<div class="city-trade-sides">' +
         '<fieldset><legend>Bạn gửi</legend><small data-trade-funds="sender"></small>' +
         '<label>Tiền<input name="cash" type="number" min="0" step="1" value="0" required></label>' +
@@ -501,10 +502,10 @@ export function setupTradeForm(game, dialog, onOffer, againstComputer) {
     dialog.showModal();
 }
 
-export function setupCityAssetList(game, dialog, initialSeat, onSelect, againstComputer) {
+export function setupCityAssetList(game, dialog, initialSeat, onSelect) {
     dialog.innerHTML = cityDialogHeader('Quản lý tài sản') +
         '<label class="trade-partner">Danh mục của<select autofocus>' + game.players.map((_, seat) =>
-            '<option value="' + seat + '">' + cityPlayerName(seat, againstComputer) + '</option>').join('') + '</select></label>' +
+            '<option value="' + seat + '">' + cityNameHtml(game, seat) + '</option>').join('') + '</select></label>' +
         '<p class="city-asset-summary"></p><ul class="city-asset-list"></ul>';
     const picker = dialog.querySelector('select');
     const summary = dialog.querySelector('.city-asset-summary');

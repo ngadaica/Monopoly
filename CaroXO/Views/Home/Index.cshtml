@@ -182,6 +182,15 @@
         </div>
         <div id="online-panel" class="online-panel" data-endpoint="@Url.Content("~/rooms")" data-pool-url="@Url.Action("Pool", "Home")"></div>
         </div>
+        <form id="city-name-picker" class="city-character-picker city-name-picker" aria-labelledby="city-name-heading" hidden>
+            <header>
+                <h2 id="city-name-heading" tabindex="-1">Đặt tên người chơi</h2>
+                <p role="status"></p>
+            </header>
+            <fieldset class="city-name-fields" aria-label="Tên người chơi"></fieldset>
+            <p class="city-name-error" role="alert" hidden></p>
+            <button class="button" type="submit">Tiếp tục</button>
+        </form>
         <form id="city-character-picker" class="city-character-picker" aria-labelledby="city-character-heading" hidden>
             <header>
                 <h2 id="city-character-heading" tabindex="-1">Chọn nhân vật</h2>
@@ -202,7 +211,8 @@
                             </select></label>
                             <label><input type="checkbox" data-city-setting="follow"> Camera tự động</label>
                             <label><input type="checkbox" data-city-setting="night"> Cảnh ban đêm</label>
-                            <label><input type="checkbox" data-city-setting="sound"> Âm thanh</label>
+                            <label><input type="checkbox" data-city-setting="music"> Nhạc nền</label>
+                            <label><input type="checkbox" data-city-setting="sound"> Hiệu ứng âm thanh</label>
                         </div>
                     </details>
                 </div>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     advanceCityPossession, advanceCityTurn, applyCityMove, cityActiveSeat, cityCoreActions, cityHauntedTurns, cityManagement,
-    cityPossessedSeat, cityRoomBridge, citySkillTargets, cityTiles, cityDiceCount, newCity, rollCity,
+    cityPossessedSeat, cityRoomBridge, citySkillTargets, cityTiles, cityDiceCount, newCity, newCityMatch, rollCity,
     leaveCityJail, settleCity, tradeCity, updateCityClock, cityNetWorth, cityMortgagePassesLeft, manageCity, cityCoreRollModes
 } from '../CaroXO/wwwroot/js/city.js';
 import { cityDecks, rogueCards } from '../CaroXO/wwwroot/js/city-cards.js';
@@ -41,6 +41,41 @@ function returnToTurn(game, seat) {
         assert.ok(advanceCityTurn(game));
     }
 }
+
+test('a shared match requires distinct player names before selecting characters', () => {
+    const game = newCityMatch(3, 50, { sharedScreen: true });
+    const submit = (type, data, seat = 0) => applyCityMove(game, type, data, {}, seat, 0);
+    assert.equal(game.phase, 'names');
+    assert.equal(submit('character', { value: 0 }), null);
+    assert.equal(submit('city-names', { names: ['Minh', 'minh ', 'Lan'] }), null);
+    assert.equal(submit('city-names', { names: ['Minh', 'An', 'Lan'] }, 1), null);
+    assert.ok(game.players.every(player => !player.name));
+    assert.ok(submit('city-names', { names: ['  Minh  Anh ', 'Đức', 'Lan'] }));
+    assert.deepEqual(game.players.map(player => player.name), ['Minh Anh', 'Đức', 'Lan']);
+    assert.equal(game.phase, 'character');
+
+    const computer = newCityMatch(2, 50, { computer: true });
+    assert.equal(applyCityMove(computer, 'city-name', { name: 'máy' }, {}, 0, 0), null);
+    assert.ok(applyCityMove(computer, 'city-name', { name: 'Lan' }, {}, 0, 0));
+    assert.deepEqual(computer.players.map(player => player.name), ['Lan', 'Máy']);
+});
+
+test('online players can name their own seat in any order and keep names on restart', () => {
+    const bridge = (operation, game, payload) => cityRoomBridge(operation, JSON.stringify([game, payload]));
+    let game = JSON.parse(bridge('new', null, { count: 2, seed: 50 }));
+    const name = (seat, value) => bridge('play', game, { type: 'city-name', data: { name: value }, roll: {}, seat, now: 0 });
+    game = JSON.parse(name(1, 'Hà'));
+    assert.equal(game.phase, 'names');
+    assert.equal(name(1, 'An'), '');
+    assert.equal(name(0, 'HA\u0300'), '');
+    game = JSON.parse(name(0, 'Linh & An'));
+    assert.equal(game.phase, 'character');
+    const view = JSON.parse(bridge('view', game, { seat: 1 }));
+    assert.deepEqual(view.players.map(player => player.name), ['Linh & An', 'Hà']);
+    const restarted = JSON.parse(bridge('new', game, { count: 2, seed: 51 }));
+    assert.equal(restarted.phase, 'character');
+    assert.deepEqual(restarted.players.map(player => player.name), ['Linh & An', 'Hà']);
+});
 
 test('mortgages count only the owner’s GO crossings and can be redeemed with the third payout', () => {
     const game = newCity(2);
@@ -92,12 +127,16 @@ test('expired mortgages auction in order at original prices and unsold lots can 
     assert.equal(submit('bid', { value: price - 1 }, 1), '');
     const cash = game.players[1].cash;
     game = JSON.parse(submit('bid', { value: price }, 1));
+    assert.equal(game.lastFeedback.cue, 'bid');
     game = JSON.parse(submit('bid', { value: 0 }, 2));
+    assert.equal(game.lastFeedback.cue, 'auction-win');
     assert.equal(game.lots[1].owner, 1);
     assert.equal(game.players[1].cash, cash - price);
     assert.equal(game.auction.index, 3);
     game = JSON.parse(submit('bid', { value: 0 }, 1));
+    assert.equal(game.lastFeedback.cue, 'auction-pass');
     game = JSON.parse(submit('bid', { value: 0 }, 2));
+    assert.equal(game.lastFeedback.cue, 'auction-close');
     assert.equal(game.lots[3].owner, null);
     assert.equal(game.lots[3].mortgaged, false);
     assert.equal(game.phase, 'roll');

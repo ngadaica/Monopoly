@@ -1,3 +1,19 @@
+export const cityNameLimit = 24;
+
+export function cleanCityName(value) {
+    if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(value)) return null;
+    const name = value.normalize('NFC').trim().replace(/\s+/g, ' ');
+    return name && name.length <= cityNameLimit ? name : null;
+}
+
+export function cityNamesAreDistinct(names) {
+    return new Set(names.map(name => name.toLowerCase())).size === names.length;
+}
+
+export function cityPlayerName(game, seat) {
+    return game?.players?.[seat]?.name ?? 'Người chơi ' + (seat + 1);
+}
+
 export const cityUpgrades = [
     ["cong-trinh-tra-gop","Công trình trả góp",1,"build","Hoãn trả công trình đầu tiên mỗi vòng. Sau hai lượt, trả giá đã chốt +25. Chỉ giữ một khoản trả góp."],
     ["san-dat-lien-ke","Săn đất liền kề",0,"purchase","Nhận lại 50 ở hai lần đầu mua trực tiếp đất liền kề với tài sản của mình."],

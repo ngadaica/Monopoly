@@ -3,7 +3,7 @@ import { RoomEnvironment } from '../lib/three/addons/environments/RoomEnvironmen
 import { mergeGeometries } from '../lib/three/addons/utils/BufferGeometryUtils.js';
 import { cityTiles, cityLabels, groupColors, cityHauntedTurns, cityHasStopSign, cityHasBomb, cityForeclosureIndex } from './city.js?v=6';
 import { cityMovement, cityPoint, citySideLength } from './city-layout.js?v=4';
-import { createCityModels, playerColors } from './city-3d-models.js?v=3';
+import { createCityModels, playerColors } from './city-3d-models.js?v=4';
 import { createCityEffects } from './city-effects.js?v=1';
 import { createCityCharacterModels } from './city-character-models.js';
 
@@ -211,12 +211,11 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
     let frame = 0;
     let idleTimer;
     let disposed = false;
-    let visible = true;
     let shadowsDirty = true;
     let environment;
     function queueFrame() {
         clearTimeout(idleTimer);
-        if (!disposed && visible && !frame) frame = requestAnimationFrame(render);
+        if (!disposed && !frame) frame = requestAnimationFrame(render);
     }
     function refreshShadows() {
         shadowsDirty = true;
@@ -259,7 +258,7 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
     const foreclosureHighlight = new THREE.Mesh(foreclosureGeometry, foreclosureMaterial);
     foreclosureHighlight.visible = false;
     scene.add(highlight, foreclosureHighlight);
-    const structures = points.map(() => ({ key: '', object: null, entrance: null }));
+    const structures = points.map(() => ({ key: '', object: null, entrance: null, bomb: null }));
     const pawns = playerColors.map((_, seat) => {
         const object = new THREE.Group();
         const fallback = world.pawn(seat);
@@ -793,9 +792,18 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
                 const key = [lot?.owner, lot?.level, lot?.mortgaged, haunted].join('/');
                 const stopSign = cityHasStopSign(game, index);
                 const bomb = cityHasBomb(game, index);
-                if (key !== current.key || stopSign !== current.stopSign || bomb !== current.bomb) atlas.paint(index, lot, haunted, stopSign, bomb);
+                const bombChanged = bomb !== Boolean(current.bomb);
+                if (key !== current.key || stopSign !== current.stopSign || bombChanged) atlas.paint(index, lot, haunted, stopSign, bomb);
                 current.stopSign = stopSign;
-                current.bomb = bomb;
+                if (bombChanged) {
+                    current.bomb?.removeFromParent();
+                    current.bomb = bomb ? world.bomb(scene) : null;
+                    if (current.bomb) {
+                        current.bomb.position.copy(onTile(index, .28, .29, .008));
+                        current.bomb.rotation.y = -rotations[index];
+                    }
+                    shadowsDirty = true;
+                }
                 if (key === current.key) return;
                 const appeared = !fresh && lot?.owner != null &&
                     (!current.object || lot.level > current.level || lot.owner !== current.owner);
@@ -869,16 +877,6 @@ export function mountCityScene(viewport, { onTile: select, onFailure, onMovement
             }
             queueFrame();
             return movementEnd;
-        },
-        setVisible(next) {
-            if (visible === next) return;
-            visible = next;
-            if (visible) refreshShadows();
-            else {
-                cancelAnimationFrame(frame);
-                clearTimeout(idleTimer);
-                frame = lastRender = 0;
-            }
         },
         settings(next) { setSettings(next); },
         dispose

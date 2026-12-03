@@ -1,7 +1,7 @@
 import { cityDecks, rogueCards } from './city-cards.js';
 import {
     cityArsonist, cityGhost, cityCharacters, cityItems, cityTraits, cityWorlds, cityMissions, cityUpgrades, cityDuration, cityDraftMinutes,
-    cityEvolutionDraft, cityEvolutions, cityThiefChallengeReward,
+    cityEvolutionDraft, cityEvolutions, cityThiefChallengeReward, cityWorldDuration,
     cityRandom, cityShuffle, cityStat, draftOptions, draftCandidates, drawDraftCore, missionOptions, newCityRun, restockCityShop
 } from './city-roguelite.js';
 import {
@@ -999,14 +999,14 @@ function finishCityRound(game) {
     if (game.players.some((player, seat) => !player.out && !run.acted.includes(seat))) return;
     run.acted = [];
     run.round++;
-    run.world = run.warning;
+    const eventStage = (run.round - 1) % 3;
+    if (eventStage === 0) run.world = run.warning;
+    else if (eventStage >= cityWorldDuration) run.world = null;
     run.warning = null;
-    const eventStage = run.round % 3;
-    if (eventStage === 2 || eventStage === 0 && run.nextWorld == null) {
-        const options = cityWorlds.map((_, index) => index).filter(index => index !== run.world);
-        run.nextWorld = options[cityRandom(game, options.length)];
+    if (eventStage === 1 || eventStage === 2 && run.nextWorld == null) {
+        run.nextWorld = cityRandom(game, cityWorlds.length);
     }
-    if (eventStage === 0) {
+    if (eventStage === 2) {
         run.warning = run.nextWorld;
         run.nextWorld = null;
     }
@@ -1745,7 +1745,7 @@ export function applyCityMove(game, type, data, roll, seat, now, possessed = fal
 
 export function cityRoomBridge(operation, argsJson) {
     const [game, payload] = JSON.parse(argsJson);
-    if (operation === 'new') return JSON.stringify(newCity(payload.count, payload.roguelite, payload.seed));
+    if (operation === 'new') return JSON.stringify(newCity(payload.count, true, payload.seed));
     if (operation === 'view') {
         delete game.seed;
         delete game.decks;

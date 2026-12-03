@@ -19,7 +19,7 @@ public sealed class RoomsController : ControllerBase
         var maximum = request.Game switch
         {
             "caro" or "co-vua" or "co-tuong" or "bi-a" => 2,
-            "ca-ngua" or "ty-phu" or "ty-phu-roguelite" => 4,
+            "ca-ngua" or "ty-phu-roguelite" => 4,
             _ => CardTable.MaximumSeats(request.Game)
         };
         if (request.Count < 2 || request.Count > maximum)
@@ -78,7 +78,6 @@ public sealed class RoomsController : ControllerBase
 
     private bool RulesMatch(string game, string? poolVariant) => game switch
     {
-        "ty-phu" => Request.Headers["X-CaroXO-City-Rules"].ToString() is "11" or "12" or "13" or "14",
         "ty-phu-roguelite" => Request.Headers["X-CaroXO-City-Rules"] == "14",
         "ca-ngua" => Request.Headers["X-CaroXO-Horse-Rules"] == "3",
         "co-vua" => Request.Headers["X-CaroXO-Duel-Rules"] == "1" && Request.Headers["X-CaroXO-Chess-Clock"] == "2",

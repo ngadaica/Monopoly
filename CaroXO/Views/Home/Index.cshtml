@@ -79,7 +79,7 @@
                         <h3>Cờ tỷ phú</h3>
                         <p>Mua đất, xây nhà và thu tiền thuê khắp bàn cờ.</p>
                     </div>
-                    <a class="card-link" href="#ty-phu">Chơi ngay <span aria-hidden="true">↗</span><span class="sr-only"> Cờ tỷ phú</span></a>
+                    <a class="card-link" href="#ty-phu-roguelite">Chơi ngay <span aria-hidden="true">↗</span><span class="sr-only"> Cờ tỷ phú Roguelite</span></a>
                 </article>
                 <article class="game-card chess-card">
                     <div class="card-art duel-card-art" aria-hidden="true">
@@ -164,10 +164,6 @@
                 <button type="button" class="button" id="restart">Ván mới</button>
             </div>
         </div>
-        <nav id="city-mode-picker" class="duel-modes duel-mode-switch city-mode-picker" aria-label="Luật cờ tỷ phú" hidden>
-            <a href="#ty-phu" data-mode="ty-phu">Classic</a>
-            <a href="#ty-phu-roguelite" data-mode="ty-phu-roguelite">Roguelite</a>
-        </nav>
         <div id="duel-modes" class="duel-modes" hidden>
             <nav aria-label="Chế độ chơi" class="duel-mode-switch">
                 <a id="duel-human-mode">Hai người</a>
@@ -198,10 +194,6 @@
             <div class="board-frame" id="board-frame">
                 <div id="city-view-tools" class="city-view-tools" hidden>
                     <label>Chọn ô <select class="city-tile-picker"></select></label>
-                    <div class="city-view-switch" role="group" aria-label="Kiểu bàn Phố Việt">
-                        <button type="button" data-city-view="3d" aria-pressed="true">3D</button>
-                        <button type="button" data-city-view="2d" aria-pressed="false">2D</button>
-                    </div>
                     <details class="city-display-settings">
                         <summary>Hiển thị</summary>
                         <div>
@@ -229,9 +221,6 @@
                         </div>
                     </div>
                 </section>
-                <div id="city-flat-view" class="city-flat-view" hidden>
-                    <div class="city-flat-board" role="group" aria-label="Bàn Phố Việt 2D"></div>
-                </div>
                 <div id="city-scene" class="city-scene" hidden>
                     <div class="city-viewport" role="group" aria-label="Phố Việt 3D">
                         <canvas tabindex="0" aria-label="Bàn Phố Việt 3D" aria-describedby="city-camera-help"></canvas>

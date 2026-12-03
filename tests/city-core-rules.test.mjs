@@ -515,7 +515,7 @@ test('picking Dừng đúng lúc grants two signs that intercept any player once
     assert.equal(game.players[1].position, 8);
 });
 
-test('reporters see the scheduled event privately two rounds ahead and the public contract still works', () => {
+test('reporters see the event privately two rounds ahead and the contract still pays in its second round', () => {
     const game = ready('phong-vien-khu-pho', 'hop-dong-theo-su-kien');
     const view = seat => JSON.parse(cityRoomBridge('view', JSON.stringify([game, { seat }]))).run;
     nextTurn(game);
@@ -532,6 +532,9 @@ test('reporters see the scheduled event privately two rounds ahead and the publi
     nextTurn(game);
     nextTurn(game);
     assert.equal(game.run.world, 0);
+    nextTurn(game);
+    nextTurn(game);
+    assert.equal(game.run.round, 5);
     own(game, 0, 1, 3);
     play(game, 'manage', { index: 1, value: 'build' });
     assert.equal(game.players[0].cash, 1500 + 100 - 21);

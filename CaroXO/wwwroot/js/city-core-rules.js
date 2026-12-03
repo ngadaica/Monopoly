@@ -1,5 +1,5 @@
 
-import { cityBottomlessBagPrice, cityItems, cityRandom, cityUpgrades } from './city-roguelite.js';
+import { cityBottomlessBagPrice, cityItems, cityRandom, cityUpgrades, cityWorldDuration } from './city-roguelite.js';
 
 const ids = new Map(cityUpgrades.map(({ id }, index) => [id, index]));
 const person = game => game.players[game.turn];
@@ -343,7 +343,8 @@ export function coreEventAction(game, action, seat = game.turn) {
     const round = game.run.round;
     const player = game.players[seat];
     const state = player.run.cores;
-    if (state.contract?.round === round && state.contract.action === action) {
+    const contract = state.contract;
+    if (contract && round >= contract.round && round < contract.round + cityWorldDuration && contract.action === action) {
         delete state.contract;
         player.cash += 100;
     }
@@ -736,7 +737,8 @@ export function coreProgress(game, seat, tiles) {
         ...(coreCanBuyBag(player) ? ['Túi không đáy · Mua ở Công viên với giá ' + cityBottomlessBagPrice] : []),
         ...(state.reserveItem != null ? ['Ô dự phòng · ' + cityItems[state.reserveItem].name] : []),
         ...(state.forecast ? ['Dự đoán lần tung kế tiếp · ' + (tiles[state.forecast.index]?.name || forecasts.find(([kind]) => kind === state.forecast.kind)?.[1])] : []),
-        ...(state.contract ? ['Hợp đồng vòng ' + state.contract.round + ' · ' + contractLabels[state.contract.action]] : []),
+        ...(state.contract ? ['Hợp đồng vòng ' + state.contract.round + '–' + (state.contract.round + cityWorldDuration - 1) +
+            ' · ' + contractLabels[state.contract.action]] : []),
         ...(hasCityCore(player, 'giay-thong-hanh-do-thi') && !state['giay-thong-hanh-do-thi'] ?
             ['Giấy thông hành · ' + (Number(Boolean(state.visitedChance)) + Number(Boolean(state.visitedPost))) + '/2 dấu'] : []),
         ...(state.gambleOpen ? ['Canh bạc · Mua tài sản trước lần qua Khởi hành tiếp theo'] : []),

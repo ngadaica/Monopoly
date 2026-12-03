@@ -6,20 +6,11 @@
     position: fixed; inset: 0; z-index: 4; min-height: 0; padding: 0; overflow: hidden;
     background: #20392f; color: #fbefce;
 }
-.city-play :is(#play-grid, #board-frame, #game-panel, #city-scene, #city-flat-view) { position: absolute; inset: 0; }
+.city-play :is(#play-grid, #board-frame, #game-panel, #city-scene) { position: absolute; inset: 0; }
 .city-play :is(#play-grid, #board-frame, #game-panel) { padding: 0; border: 0; border-radius: 0; background: none; }
 .city-play #board-frame { display: block; }
 .city-play .city-scene { border: 0; border-radius: 0; }
 .city-play .city-viewport { height: 100%; aspect-ratio: auto; }
-.city-play .city-flat-view {
-    display: grid; place-items: center; overflow: hidden;
-    padding: 82px var(--city-edge) var(--city-action-base);
-    background: radial-gradient(ellipse, #446454, #1c352b);
-}
-.city-play .city-flat-board {
-    width: min(100%, max(190px, calc(100dvh - var(--city-action-base) - 95px)), 1060px);
-    min-width: 0;
-}
 .city-play #game-panel { z-index: 3; pointer-events: none; }
 .city-play :is(.city-hud-top, .city-dock, .city-board-panel, #game-actions) { pointer-events: auto; }
 .city-hud-top {

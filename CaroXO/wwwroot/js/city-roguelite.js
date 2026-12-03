@@ -71,6 +71,7 @@ export const cityEvolutions = [
     { name: 'Tiền diễn xuất', detail: 'Mỗi lần nhập hồn, nạn nhân đoán hành động đầu tiên của máy là tung xúc xắc hay việc khác. Đúng thì họ nhận 50 từ ngân hàng. Sai thì bạn nhận 50 và thêm 1 linh khí, tối đa 3.' }
 ];
 
+export const cityWorldDuration = 2;
 export const cityWorlds = [
     { name: 'Lễ hội xây dựng', detail: 'Giảm 30% giá xây.', build: 30 },
     { name: 'Sốt đất', detail: 'Giá mua trực tiếp tăng 15%.', purchase: -15 },

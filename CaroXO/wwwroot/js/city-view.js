@@ -1,15 +1,10 @@
-import { cityTiles, groupColors, cityHauntedTurns, cityHasStopSign, cityHasBomb, cityForeclosureIndex } from './city.js?v=6';
-import { cityMovement, cityPoint } from './city-layout.js?v=4';
+import { cityTiles } from './city.js?v=6';
 import { createCityAudio } from './city-audio.js?v=1';
-import { cityCharacters, cityWorlds } from './city-roguelite.js';
-import { cityPortraitStyle } from './city-character-art.js';
+import { cityWorlds } from './city-roguelite.js';
 
 export function setupCityView(selectTile) {
     const toolbar = document.querySelector('#city-view-tools');
     const stage = document.querySelector('#city-scene');
-    const flatView = document.querySelector('#city-flat-view');
-    const flatBoard = flatView.querySelector('.city-flat-board');
-    const viewButtons = [...toolbar.querySelectorAll('[data-city-view]')];
     const viewport = stage.querySelector('.city-viewport');
     const cameraMenu = viewport.querySelector('.city-camera-menu');
     const picker = toolbar.querySelector('select');
@@ -22,8 +17,6 @@ export function setupCityView(selectTile) {
     const settingInputs = [...displaySettings.querySelectorAll('[data-city-setting]')];
     const displayKey = 'hoi-ban-co.city-display';
     const audio = createCityAudio();
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    const flatDiceDuration = 600;
     let settings = { quality: 'medium', follow: true, night: false, sound: true };
     try {
         const saved = JSON.parse(localStorage.getItem(displayKey));
@@ -36,9 +29,6 @@ export function setupCityView(selectTile) {
     let unavailable = false;
     let loading = false;
     let generation = 0;
-    let preferredView = '3d';
-    let flatPawns = [];
-    let flatTimer;
     let arrivalAt;
     let soundTimer;
 
@@ -58,31 +48,10 @@ export function setupCityView(selectTile) {
         if (gameState && settings.sound && event.isTrusted) audio.unlock();
     }, { capture: true });
 
-    const cells = cityTiles.map((tile, index) => {
+    cityTiles.forEach((tile, index) => {
         picker.add(new Option(String(index + 1).padStart(2, '0') + ' · ' + tile.name, index));
-        const button = document.createElement('button');
-        const name = document.createElement('span');
-        const tokens = document.createElement('span');
-        const [row, column] = cityPoint(index);
-        button.type = 'button';
-        button.dataset.kind = tile.kind;
-        button.style.gridArea = (row + 1) + ' / ' + (column + 1);
-        if (tile.kind === 'land') button.style.setProperty('--tile-color', groupColors[tile.group]);
-        name.textContent = tile.name;
-        tokens.className = 'city-flat-tokens';
-        tokens.setAttribute('aria-hidden', 'true');
-        button.append(name, tokens);
-        button.addEventListener('click', () => selectTile(index));
-        flatBoard.append(button);
-        return { button, name, tokens };
     });
     picker.addEventListener('change', () => selectTile(Number(picker.value)));
-    for (const button of viewButtons) button.addEventListener('click', () => {
-        preferredView = button.dataset.cityView;
-        if (preferredView === '2d') stopScene();
-        notice.textContent = '';
-        refreshView();
-    });
 
     function updateWorldNotice(run) {
         let visible = false;
@@ -96,83 +65,6 @@ export function setupCityView(selectTile) {
             visible ||= Boolean(event);
         }
         worldNotice.hidden = !visible;
-    }
-
-    function renderFlatPawns() {
-        cells.forEach(({ button, tokens }, index) => {
-            const lot = gameState.lots[index];
-            const pawns = flatPawns.flatMap((pawn, seat) => pawn.position === index ? [seat] : []);
-            const names = pawns.map(seat => {
-                const character = cityCharacters[gameState.players[seat].run?.character];
-                return (seat + 1) + (character ? ' (' + character.name + ')' : '');
-            });
-            const label = cityTiles[index].name + (lot?.owner == null ? '' : ', chủ nhà ' + (lot.owner + 1)) +
-                (button.hasAttribute('data-foreclosure') ? ', đang đấu giá do hết hạn chuộc' : '') +
-                (cityHauntedTurns(gameState, index) ? ', bị ám, cấm xây' : '') +
-                (cityHasStopSign(gameState, index) ? ', có biển bắt buộc dừng' : '') +
-                (cityHasBomb(gameState, index) ? ', có BOM' : '') +
-                (names.length ? ', quân ' + names.join(', ') : '');
-            if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
-            const pieces = pawns.map(seat => {
-                const style = cityPortraitStyle(gameState.players[seat].run?.character);
-                return style ? '<span class="team-' + seat + ' city-flat-character city-character-portrait" style="' + style + '"></span>' :
-                    '<span class="team-' + seat + '">' + (seat + 1) + '</span>';
-            }).join('');
-            if (tokens.innerHTML !== pieces) tokens.innerHTML = pieces;
-        });
-    }
-
-    function renderFlatBoard() {
-        const foreclosure = cityForeclosureIndex(gameState);
-        cells.forEach(({ button, name }, index) => {
-            const bomb = cityHasBomb(gameState, index);
-            const label = cityTiles[index].name + (cityHasStopSign(gameState, index) ? ' · DỪNG' : '') + (bomb ? ' · BOM!' : '');
-            if (name.textContent !== label) name.textContent = label;
-            const lot = gameState.lots[index];
-            button.setAttribute('aria-pressed', String(index === selected));
-            button.toggleAttribute('data-foreclosure', index === foreclosure);
-            button.toggleAttribute('data-haunted', cityHauntedTurns(gameState, index) > 0);
-            button.toggleAttribute('data-bomb', bomb);
-            if (lot?.owner == null) button.removeAttribute('data-owner');
-            else button.dataset.owner = String(lot.owner);
-        });
-        renderFlatPawns();
-    }
-
-    function scheduleFlatPawns() {
-        clearTimeout(flatTimer);
-        const next = Math.min(...flatPawns.map(pawn => pawn.steps[0]?.at ?? Infinity));
-        flatTimer = Number.isFinite(next) ? setTimeout(() => {
-            const now = performance.now();
-            for (const pawn of flatPawns) {
-                while (pawn.steps[0]?.at <= now) pawn.position = pawn.steps.shift().index;
-            }
-            scheduleFlatPawns();
-            if (!flatTimer && scene) refreshView();
-            else renderFlatPawns();
-        }, Math.max(0, next - performance.now())) : undefined;
-    }
-
-    function updateFlatPawns(feedback, snap) {
-        const now = performance.now();
-        const moveAt = now + (feedback?.dice ? flatDiceDuration : 0);
-        let end = moveAt;
-        flatPawns = gameState.players.map((player, seat) => {
-            const target = player.out ? null : player.position;
-            const pawn = flatPawns[seat];
-            if (snap || pawn?.target == null || target === null || reducedMotion.matches) {
-                return { position: target, target, steps: [] };
-            }
-            const route = cityMovement(feedback && gameState.travel, seat, pawn.target, target);
-            const start = Math.max(moveAt, pawn.steps.at(-1)?.at ?? now);
-            const stepTime = Math.min(135, 1400 / route.length);
-            pawn.steps.push(...route.map(({ index }, step) => ({ index, at: start + (step + 1) * stepTime })));
-            end = Math.max(end, pawn.steps.at(-1)?.at ?? now);
-            pawn.target = target;
-            return pawn;
-        });
-        scheduleFlatPawns();
-        return end;
     }
 
     const expandButton = document.querySelector('#city-fullscreen');
@@ -217,8 +109,8 @@ export function setupCityView(selectTile) {
     function failScene() {
         unavailable = true;
         stopScene();
-        notice.textContent = 'Bàn 3D không mở được. Ván chơi đang hiển thị ở chế độ 2D.';
-        refreshView();
+        arrivalAt = undefined;
+        notice.textContent = 'Không mở được bàn 3D. Hãy bật WebGL hoặc thử bằng trình duyệt khác.';
     }
 
     async function loadScene() {
@@ -227,46 +119,22 @@ export function setupCityView(selectTile) {
         const requested = generation;
         notice.textContent = 'Đang mở bàn 3D…';
         try {
-            const { mountCityScene } = await import('./city-3d.js?v=9');
+            const { mountCityScene } = await import('./city-3d.js?v=11');
             if (requested !== generation) return;
+            stage.hidden = false;
             scene = mountCityScene(viewport, {
                 onTile: selectTile,
                 onFailure: failScene,
                 onMovement: moving => viewport.setAttribute('aria-busy', String(moving)),
                 settings
             });
-            refreshView();
+            scene.update(gameState, selected);
             notice.textContent = '';
         } catch {
             if (requested === generation) failScene();
         } finally {
             if (requested === generation) loading = false;
         }
-    }
-
-    function refreshView(feedback, snap) {
-        if (!gameState) return;
-        const useFlat = preferredView === '2d' || unavailable;
-        const showFlat = useFlat || !scene || Boolean(flatTimer && !snap);
-        for (const button of viewButtons) {
-            button.disabled = button.dataset.cityView === '3d' && unavailable;
-            button.setAttribute('aria-pressed', String(button.dataset.cityView === (useFlat ? '2d' : '3d')));
-        }
-        flatView.hidden = !showFlat;
-        stage.hidden = showFlat;
-        scene?.setVisible(!showFlat);
-        let end;
-        if (showFlat) {
-            end = updateFlatPawns(feedback, snap);
-            renderFlatBoard();
-        } else {
-            clearTimeout(flatTimer);
-            flatTimer = undefined;
-            flatPawns = [];
-            end = scene.update(gameState, selected, feedback, snap);
-        }
-        if (feedback) arrivalAt = end;
-        if (!useFlat && !scene) loadScene();
     }
 
     return {
@@ -276,13 +144,23 @@ export function setupCityView(selectTile) {
             selected = index;
             picker.value = index;
             updateWorldNotice(game.phase === 'over' ? null : game.run);
-            refreshView(feedback, snap);
+            if (scene) {
+                try {
+                    const movementEnd = scene.update(game, index, feedback, snap);
+                    if (feedback) arrivalAt = movementEnd;
+                } catch {
+                    failScene();
+                }
+            } else {
+                arrivalAt = undefined;
+                void loadScene();
+            }
             if (snap) clearTimeout(soundTimer);
         },
         revealBoard() {
-            const board = stage.hidden ? flatView : viewport;
-            const { top, bottom } = board.getBoundingClientRect();
-            if (bottom <= 0 || top >= window.innerHeight) board.scrollIntoView({ block: 'center', behavior: 'instant' });
+            if (stage.hidden) return;
+            const { top, bottom } = viewport.getBoundingClientRect();
+            if (bottom <= 0 || top >= window.innerHeight) viewport.scrollIntoView({ block: 'center', behavior: 'instant' });
         },
         feedback({ cue, arrivalCue }) {
             clearTimeout(soundTimer);
@@ -296,14 +174,10 @@ export function setupCityView(selectTile) {
         reset() {
             gameState = null;
             updateWorldNotice(null);
-            clearTimeout(flatTimer);
-            flatTimer = undefined;
-            flatPawns = [];
             arrivalAt = undefined;
             unavailable = false;
             if (requestedFullscreen && document.fullscreenElement) void toggleFullscreen();
             toolbar.hidden = true;
-            flatView.hidden = true;
             notice.textContent = '';
             displaySettings.open = false;
             clearTimeout(soundTimer);

@@ -8,8 +8,8 @@ import { setupCityCoreDialog } from './city-core-view.js';
 import { setupCityCharacterPicker } from './city-character-picker.js';
 import { cityArt } from './city-icons.js?v=2';
 import { cityCharacters, cityEvolutions, cityWorlds } from './city-roguelite.js';
-import { setupStickers } from './stickers.js?v=3';
-import { setupCityView } from './city-view.js?v=10';
+import { setupStickers } from './stickers.js?v=4';
+import { setupCityView } from './city-view.js?v=12';
 import { setupCityHud } from './city-hud.js';
 import { renderCaro, renderHorse, renderCity, setupTradeForm, setupCityAssetList, dieFaces } from './boards.js?v=16';
 import { createRoom, joinRoom, saveMember, loadMember, forgetMember, copyRoomInvite, RoomConnection } from './rooms.js?v=19';
@@ -43,26 +43,15 @@ const games = {
             'Đi hết một vòng rồi vào đường về đích của đội. Phải tung đúng số nút để tới đích. Đội đưa đủ bốn quân về đích trước sẽ thắng.'
         ]
     },
-    'ty-phu': {
-        title: 'Cờ tỷ phú', make: newCity,
-        rules: [
-            'Mỗi người có 1.500 và nhận thêm 200 khi qua ô Khởi hành. Gặp ô trống, bạn có thể mua, đấu giá hoặc bỏ qua. Dừng trên tài sản của đối thủ thì trả tiền thuê.',
-            'Sở hữu trọn một nhóm màu để xây nhà đều giữa các lô. Bốn nhà có thể nâng lên khách sạn. Chạm một ô để xem thông tin, xây, bán công trình, thế chấp hoặc chuộc lại.',
-            cityMortgageRule,
-            'Có thể đề nghị đổi tiền và tài sản. Người nhận phải đồng ý. Nếu thiếu tiền trả nợ, hãy bán công trình, thế chấp hoặc giao dịch trước khi tuyên bố phá sản.',
-            'Khi xử lý xong nước đi, lượt tự chuyển. Tung đôi được tung tiếp. Tung đôi ba lần liên tiếp hoặc gặp ô Vào trại sẽ vào nhà tạm giữ. Để ra, dùng thẻ, nộp 50 hoặc tung đôi. Sau ba lượt không ra đôi, phải nộp 50.',
-            'Người trụ lại cuối cùng thắng. Cơ hội và Khí vận có 16 thẻ mỗi bộ. Lá đã xử lý về cuối bộ, trừ thẻ miễn phí ra tù được giữ cho đến khi dùng.'
-        ]
-    },
     'ty-phu-roguelite': {
-        title: 'Cờ tỷ phú Roguelite', make: newCity,
+        title: 'Cờ tỷ phú Roguelite',
         rules: [
             'Chọn nhân vật và nhiệm vụ bí mật. Hoàn thành nhiệm vụ để nhận thưởng và được chọn nhiệm vụ mới ở lượt sau.',
             'Chọn một lõi trước khi tung lần đầu và ở phút 4, 10, 17, 25, 34. Đồng hồ trận dừng tới khi cả bàn chọn xong. Mỗi ô có một lần Roll miễn phí trong đợt chọn. Vé Roll cho phép đổi thêm một ô đã Roll, tối đa một vé mỗi ván.',
             'Sau khi cả bàn hoàn tất lần chọn lõi thứ ba, kỹ năng của từng nhân vật tự động tiến hóa.',
             'Qua Khởi hành nhận 200. Pháp sư dịch chuyển bằng kỹ năng thì không nhận thưởng qua Khởi hành. Gặp ô trống, bạn có thể mua, đấu giá hoặc bỏ qua.',
             cityMortgageRule,
-            'Cứ ba vòng lượt có một sự kiện tác động toàn bàn, báo trước một vòng. Dừng ở Công viên để mua vật phẩm. Mỗi người mang tối đa ba món.',
+            'Cứ ba vòng có một sự kiện tác động toàn bàn. Sự kiện được báo trước một vòng và kéo dài hai vòng. Dừng ở Công viên để mua vật phẩm. Mỗi người mang tối đa ba món.',
             'Chọn lô đất của bạn để gắn một đặc tính với giá 130. Đặc tính đi theo lô đất khi đổi chủ.',
             'Người đứng cuối có tài sản ròng thấp hơn một nửa trung vị của đối thủ được thêm 50 khi qua Khởi hành và được vay cứu trợ một lần khi thiếu tiền. Dừng ở đất của người giàu nhất được thưởng 150 trước khi trả thuê, tối đa một lần mỗi vòng lượt.',
             'Áp lực tiền thuê và phí tăng dần từ phút 20. Sau 45 phút, người còn trụ có tài sản ròng cao nhất thắng. Nếu bằng điểm, ưu tiên tiền mặt rồi thứ tự chỗ ngồi.'
@@ -130,7 +119,6 @@ const cityEventTitle = document.querySelector('#city-event-title');
 const cityEventStory = document.querySelector('#city-event-story');
 const cityEventEffect = document.querySelector('#city-event-effect');
 const cityEventAnnouncement = document.querySelector('#city-event-announcement');
-const cityModePicker = document.querySelector('#city-mode-picker');
 const stickers = setupStickers(sendSticker, stickerIdentity);
 const computerStickerReplies = ['comeback', 'bold', 'all-planned', 'bravo'];
 const tradeDialog = document.createElement('dialog');
@@ -177,8 +165,7 @@ let snapCity = false;
 const offline = new Map();
 const die = () => 1 + Math.floor(Math.random() * 6);
 const citySeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-const isRoguelite = () => gameKey === 'ty-phu-roguelite';
-const isCity = () => gameKey === 'ty-phu' || isRoguelite();
+const isCity = () => gameKey === 'ty-phu-roguelite';
 const isChess = () => gameKey === 'co-vua';
 const isDuel = () => isChess() || gameKey === 'co-tuong';
 const isCards = () => Object.hasOwn(cardGames, gameKey);
@@ -340,7 +327,7 @@ function resetGame(count, carryWinner = false) {
         game = connection || roomTarget ? null : cardRules.newGame(gameKey, count, shuffledDeck(), winner);
         cardRevealSeat = null;
         cardTableView.reset();
-    } else game = isCity() ? newCity(count, isRoguelite(), citySeed(), !againstComputer && !connection) : games[gameKey].make(count);
+    } else game = isCity() ? newCity(count, true, citySeed(), !againstComputer && !connection) : games[gameKey].make(count);
     if (isChess() && !connection && !roomTarget) startChessTurn(game, performance.now());
     selected = 0;
     if (tradeDialog.open) tradeDialog.close();
@@ -574,13 +561,6 @@ function playComputerMove(expected, move) {
 }
 
 function renderGameModes() {
-    cityModePicker.hidden = !isCity() || Boolean(connection || roomTarget);
-    if (!cityModePicker.hidden) {
-        for (const link of cityModePicker.querySelectorAll('a')) {
-            link.href = '#' + link.dataset.mode + (againstComputer ? '/may' : '');
-            link.setAttribute('aria-current', link.dataset.mode === gameKey ? 'page' : 'false');
-        }
-    }
     duelModes.hidden = Boolean(roomTarget || connection);
     if (duelModes.hidden) return;
     humanModeLink.textContent = fixedSeats() ? 'Hai người' : 'Chơi cùng bạn';
@@ -711,7 +691,7 @@ function renderChessPauseControls() {
 }
 
 function renderCityPauseControls() {
-    const available = isRoguelite() && cityCanPause(game);
+    const available = isCity() && cityCanPause(game);
     const paused = available && cityIsPaused(game);
     const canControl = available && (connection ? connection.member.seat === 0 : !roomTarget);
     cityCorePauseStatus.hidden = !paused;
@@ -747,7 +727,7 @@ function showCityEvolutionNotice() {
 }
 
 for (const button of cityPauseButtons) button.addEventListener('click', () => {
-    if (!isRoguelite() || !cityCanPause(game)) return;
+    if (!isCity() || !cityCanPause(game)) return;
     const type = cityIsPaused(game) ? 'city-resume' : 'city-pause';
     if (connection) {
         if (connection.member.seat === 0 && roomCanSend()) connection.send(type, {});
@@ -783,8 +763,8 @@ function draw(feedback, snap = false) {
     const focusAction = focused.closest('#board, #game-panel, #online-panel') && focused.dataset.action;
     const focusValue = focused.dataset.value;
     const focusIndex = focused.dataset.index;
-    const characterPhase = isRoguelite() && game.phase === 'character';
-    const missionPhase = isRoguelite() && game.phase === 'mission';
+    const characterPhase = isCity() && game.phase === 'character';
+    const missionPhase = isCity() && game.phase === 'mission';
     const enteringMission = missionPhase && !document.querySelector('#city-character-picker').hidden;
     if (characterPhase) {
         const seat = cityActiveSeat(game);
@@ -1013,7 +993,11 @@ function readCardInvite() {
 }
 
 function showRoute() {
-    const next = location.hash.slice(1);
+    let next = location.hash.slice(1);
+    if (next === 'ty-phu' || next === 'ty-phu/may') {
+        next = next === 'ty-phu' ? 'ty-phu-roguelite' : 'ty-phu-roguelite/may';
+        history.replaceState(history.state, '', '#' + next);
+    }
     if (next === route && gameKey !== null) return;
     route = next;
     generation++;
@@ -1138,7 +1122,7 @@ play.addEventListener('click', async event => {
             document.querySelector('.tile-details h3')?.focus();
         }, againstComputer);
     } else if (type === 'city-reveal') {
-        if (!controlsAllowed() || !isRoguelite() || connection || againstComputer) return;
+        if (!controlsAllowed() || !isCity() || connection || againstComputer) return;
         citySecretsSeat = citySecretsSeat === activeSeat() ? null : activeSeat();
         draw();
     } else if (type === 'city-core') {

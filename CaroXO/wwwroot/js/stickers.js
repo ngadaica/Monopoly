@@ -1,5 +1,3 @@
-import { cityIcon, cityPlayerPieces } from './city-icons.js';
-
 const commonStickers = {
     almost: { emoji: '🤏', text: 'Suýt thôi nha!', color: 'sand' },
     bold: { emoji: '😏', text: 'Tự tin dữ ha!', color: 'rose' },
@@ -25,7 +23,7 @@ const gameStickers = {
         'horse-kick': { emoji: '🐴', text: 'Mời ngựa về chuồng!', color: 'rose' },
         'horse-six': { emoji: '🎲', text: 'Sáu ơi, về đội tui!', color: 'blue' }
     },
-    'ty-phu': {
+    'ty-phu-roguelite': {
         rich: { emoji: '🤑', text: 'Giàu chưa kìa!', color: 'mint' },
         rent: { emoji: '🧾', text: 'Tiền thuê đâu?', color: 'sand' },
         ouch: { emoji: '😹', text: 'Đau ví quá!', color: 'rose' },
@@ -70,7 +68,7 @@ export function setupStickers(onSend, identifySeat) {
         sync(key, enabled) {
             if (key !== gameKey) {
                 gameKey = key;
-                stickers = { ...gameStickers[key === 'ty-phu-roguelite' ? 'ty-phu' : key], ...commonStickers };
+                stickers = { ...gameStickers[key], ...commonStickers };
                 choices.innerHTML = Object.entries(stickers).map(([id, { emoji, text, color }]) =>
                     '<button type="button" class="sticker-choice sticker-' + color + '" data-sticker="' + id + '">' +
                     '<span class="sticker-emoji" aria-hidden="true">' + emoji + '</span><span>' + text + '</span></button>'
@@ -97,11 +95,10 @@ export function setupStickers(onSend, identifySeat) {
             if (!Object.hasOwn(stickers, stickerId) || !Number.isInteger(seat) || seat < 0 || seat > 5) return;
             const { emoji, text, color } = stickers[stickerId];
             const { label, team, mark } = identifySeat(seat);
-            const badge = gameKey === 'ty-phu' ? cityIcon(cityPlayerPieces[seat]) : mark;
             const toast = document.createElement('div');
             toast.className = 'sticker-toast sticker-' + color;
             toast.innerHTML = '<span class="sticker-emoji" aria-hidden="true">' + emoji + '</span>' +
-                '<div><p class="sticker-sender"><span class="sticker-seat team-' + team + '" aria-hidden="true">' + badge +
+                '<div><p class="sticker-sender"><span class="sticker-seat team-' + team + '" aria-hidden="true">' + mark +
                 '</span>' + label + '</p><p class="sticker-caption">' + text + '</p></div>';
             if (stack.children.length >= 4) stack.firstElementChild.remove();
             stack.append(toast);

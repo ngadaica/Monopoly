@@ -464,7 +464,6 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
     .city-core-card, .city-core-emblem img { transition: none; }
     .city-core-card:enabled:is(:hover, :focus-visible) .city-core-emblem img { transform: none; }
 }
-.city-mode-picker { margin-bottom: 8px; }
 .city-run-info, .city-run-choices { min-width: 0; width: 100%; }
 .city-run-info { display: grid; gap: 9px; margin-top: 12px; padding: 12px; border: 1px solid var(--line, #ded7c8); border-radius: 12px; }
 .city-run-info h3, .city-run-info p, .city-run-choices h3 { margin: 0; }
@@ -474,28 +473,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
 .city-run-choices > div, .city-run-list, .city-trait-actions { display: grid; gap: 6px; margin-top: 6px; }
 .city-run-choices .button-light, .city-run-list .button-light, .city-trait-actions .button-light { justify-content: flex-start; text-align: left; height: auto; min-height: 42px; }
 .city-run-choices small, .city-run-list small, .city-trait-actions small { display: block; font-size: .76rem; font-weight: 500; margin-top: 2px; }
-.city-flat-view { overflow: auto; }
-.city-flat-board {
-    display: grid; grid-template: repeat(11, minmax(0, 1fr)) / repeat(11, minmax(0, 1fr)); aspect-ratio: 1;
-    width: min(100%, 850px); min-width: 460px; margin: 0 auto; padding: 5px; gap: 2px;
-    border-radius: 12px; background: #315346;
-}
-.city-flat-board button {
-    display: grid; align-content: center; gap: 3px; min-width: 0; padding: 3px 1px; overflow: hidden;
-    border: 1px solid #bdb7a4; border-top: 4px solid var(--tile-color, #a9b69a); border-radius: 3px;
-    background: #fcf6e5; color: #213c31; font: inherit; font-size: clamp(8px, 1vw, 12px); font-weight: 700; line-height: 1.1; cursor: pointer;
-}
-.city-flat-board button > span:first-child { overflow: hidden; overflow-wrap: anywhere; }
-.city-flat-board button[data-kind="chance"] { --tile-color: #c49044; }
-.city-flat-board button[data-kind="post"] { --tile-color: #498195; }
-.city-flat-board button[data-owner] { box-shadow: inset 0 -3px #526d5e; }
-.city-flat-board button[aria-pressed="true"] { outline: 2px solid #f2c064; outline-offset: -2px; background: #fff0bb; }
-.city-flat-board button[data-haunted] { background: #e4d7ed; box-shadow: inset 0 -3px #694780; }
-.city-flat-board button[data-bomb] { background: #f4bca8; box-shadow: inset 0 -3px #852514; }
-.city-flat-board button[data-foreclosure] { outline: 3px solid #a05b0e; outline-offset: -3px; background: #ffe190; }
 .city-haunt-notice { color: #694780; font-weight: 700; }
-.city-flat-tokens { display: flex; justify-content: center; gap: 1px; }
-.city-flat-tokens > span { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; color: white; background: var(--piece); font-size: 9px; }
 @keyframes city-event-arrive {
     from { opacity: 0; transform: translateY(17px) scale(.94); }
     to { opacity: 1; transform: none; }
@@ -633,17 +611,6 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: 7px 12px; width: 100%; padding: 2px 0 9px;
 }
-.city-view-switch {
-    display: flex; gap: 4px; padding: 4px;
-    border: 1px solid #c8d1c0; border-radius: 11px; background: #f9f7eb;
-}
-.city-view-switch button {
-    min-width: 36px; min-height: 34px; padding: 3px 8px;
-    border: 1px solid transparent; border-radius: 7px; background: none;
-    color: #264f41; font-size: 13px; font-weight: 750;
-}
-.city-view-switch button[aria-pressed="true"] { background: #234f3e; color: #fff8de; }
-.city-view-switch button[aria-pressed="false"]:hover { border-color: #b5cbb0; background: #e9efdb; }
 .city-view-tools label { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: #315141; }
 .city-tile-picker {
     max-width: min(41vw, 170px); min-height: 35px; padding: 4px 5px;
@@ -957,18 +924,6 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; }
     width: 100%;
     aspect-ratio: 1;
     border-radius: 6px;
-}
-.city-flat-tokens > .city-flat-character {
-    box-sizing: border-box;
-    width: clamp(11px, 2vw, 21px);
-    height: auto;
-    aspect-ratio: 1;
-    border: 2px solid var(--piece);
-    background-color: #efcfaa;
-    background-image: var(--portrait-image, url('../assets/city-characters/roster.png'));
-    background-position: var(--portrait-x) var(--portrait-y);
-    background-repeat: no-repeat;
-    background-size: var(--portrait-size, 438.86% 292.57%);
 }
 @media (max-width: 640px) {
     .city-character-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }

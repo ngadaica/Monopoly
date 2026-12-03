@@ -56,6 +56,11 @@ export function createCityModels(onChange) {
     function geometry(value) { geometries.add(value); return value; }
     const cube = geometry(new THREE.BoxGeometry());
     const sphere = geometry(new THREE.IcosahedronGeometry(.5, 1));
+    const bombBody = geometry(new THREE.SphereGeometry(.25, 24, 16));
+    const bombFuse = geometry(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, .53, 0), new THREE.Vector3(.014, .62, 0),
+        new THREE.Vector3(.072, .66, 0), new THREE.Vector3(.14, .64, 0)
+    ]), 12, .019, 8));
     const cylinder = geometry(new THREE.CylinderGeometry(.5, .5, 1, 16));
     const eave = geometry(new THREE.CylinderGeometry(.48, .71, 1, 4));
     const trim = geometry(new THREE.TorusGeometry(1, .085, 8, 40));
@@ -164,6 +169,19 @@ export function createCityModels(onChange) {
         emblem.rotation.y = seat * .6 - .4;
         token.scale.setScalar(1.12);
         return token;
+    }
+
+    function bomb(parent) {
+        const model = group(parent, 0, 0, 0);
+        part(model, bombBody, lacquer(0x293347), [1, 1, 1], [0, .25, 0]);
+        round(model, 0xc18744, .155, .075, .155, 0, .505, 0);
+        part(model, bombFuse, 0xc59755, [1, 1, 1], [0, 0, 0]);
+        const spark = part(model, sphere, 0xff9b36, [.095, .095, .095], [.14, .64, 0]);
+        spark.material.emissive.setHex(0xff6f14);
+        spark.material.emissiveIntensity = .85;
+        part(model, sphere, 0xffd76a, [.043, .043, .043], [.204, .702, 0]);
+        part(model, sphere, 0xffd76a, [.034, .034, .034], [.134, .73, -.018]);
+        return model;
     }
 
     function flag(parent, color, x, z, y) {
@@ -538,5 +556,5 @@ export function createCityModels(onChange) {
         for (const lamp of lamps) lamp.intensity = night ? 2.4 : 0;
     }
 
-    return { box, round, slab, pawn, lot, town, landmark, batch, lighting, preload: () => assets.preload(), dispose };
+    return { box, round, slab, pawn, bomb, lot, town, landmark, batch, lighting, preload: () => assets.preload(), dispose };
 }

@@ -471,23 +471,23 @@ test('the shop, escalating rent and 45-minute net-worth finish work independentl
     assert.equal(game.winner, 1);
 });
 
-test('world events are announced one full round ahead and expire after activation', () => {
+test('world events are announced one round ahead and stay active for two rounds', () => {
     const game = startRun();
-    for (let round = 1; round <= 4; round++) {
+    let announced = null;
+    for (let round = 1; round <= 8; round++) {
+        assert.equal(game.run.round, round);
+        if (round === 3 || round === 6) {
+            assert.notEqual(game.run.warning, null);
+            announced = game.run.warning;
+            assert.equal(game.run.world, null);
+        } else {
+            assert.equal(game.run.warning, null);
+            assert.equal(game.run.world, round >= 4 ? announced : null);
+        }
         for (let seat = 0; seat < 2; seat++) {
             game.players[seat].position = 8;
             assert.ok(applyCityMove(game, 'roll', {}, { dice: [1, 2] }, seat, round * 1000));
             if (game.phase === 'buy') assert.ok(applyCityMove(game, 'buy', {}, {}, seat, round * 1000));
-        }
-        if (round === 2) {
-            assert.equal(game.run.round, 3);
-            assert.equal(game.run.world, null);
-            assert.notEqual(game.run.warning, null);
-        }
-        if (round === 3) {
-            assert.equal(game.run.round, 4);
-            assert.notEqual(game.run.world, null);
-            assert.equal(game.run.warning, null);
         }
     }
     assert.equal(game.run.world, null);

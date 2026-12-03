@@ -88,7 +88,7 @@ public sealed class GameRoom
     private DateTimeOffset _lastActivity = DateTimeOffset.UtcNow;
 
     private static TaskCompletionSource<bool> NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private bool IsCity => _game is "ty-phu" or "ty-phu-roguelite";
+    private bool IsCity => _game == "ty-phu-roguelite";
     private int Revision => IsCity ? _cityRevision : _game == "bi-a" ? _poolRevision : _cards is null ? _moves.Count : _cardRevision;
 
     public GameRoom(string code, string game, int capacity, string? poolVariant = null)
@@ -129,7 +129,7 @@ public sealed class GameRoom
                 _cards = cards;
             }
             if (PoolVariant is not null && _members.Count == _capacity - 1) _pool = new PoolTable(PoolVariant);
-            if (IsCity && _members.Count == _capacity - 1) _city = new CityTable(_capacity, _game == "ty-phu-roguelite");
+            if (IsCity && _members.Count == _capacity - 1) _city = new CityTable(_capacity);
             _members.Add(id);
             _lastActivity = DateTimeOffset.UtcNow;
             if (_game == "co-vua" && _members.Count == _capacity) _chessStartedAt = _lastActivity.ToUnixTimeMilliseconds();
@@ -147,7 +147,7 @@ public sealed class GameRoom
             var now = DateTimeOffset.UtcNow;
             TickCity(now);
             // Seats can answer the same draft concurrently. CityTable validates the draft and offer IDs.
-            var coreAction = _game == "ty-phu-roguelite" && type is ("upgrade" or "refresh");
+            var coreAction = IsCity && type is ("upgrade" or "refresh");
             if (_members.Count < _capacity || revision < 0 || revision > Revision || (revision != Revision && !coreAction)) return 409;
             if (type == "restart" && seat != 0) return 403;
             if (Revision >= MaxMoves) return 422;
@@ -222,7 +222,7 @@ public sealed class GameRoom
     {
         "caro" => stickerId is "caro-block" or "caro-four",
         "ca-ngua" => stickerId is "horse-kick" or "horse-six",
-        "ty-phu" or "ty-phu-roguelite" => stickerId is "rich" or "rent" or "ouch" or "jail",
+        "ty-phu-roguelite" => stickerId is "rich" or "rent" or "ouch" or "jail",
         "co-vua" => stickerId is "chess-check" or "chess-queen",
         "co-tuong" => stickerId is "xiangqi-cannon" or "xiangqi-check",
         "tien-len-nam" or "tien-len-bac" => stickerId is "card-block" or "card-last",

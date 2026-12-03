@@ -16,14 +16,12 @@ internal sealed class CityTable
 
     private readonly Engine _engine = new(options => options.TimeoutInterval(TimeSpan.FromSeconds(1)));
     private readonly int _capacity;
-    private readonly bool _roguelite;
     private readonly JsonElement?[] _views;
     private JsonElement _state;
 
-    public CityTable(int capacity, bool roguelite)
+    public CityTable(int capacity)
     {
         _capacity = capacity;
-        _roguelite = roguelite;
         _views = new JsonElement?[capacity];
         for (var index = 0; index < ModuleNames.Length; index++)
             _engine.Modules.Add(ModuleNames[index], Modules.Value[index]);
@@ -38,14 +36,14 @@ internal sealed class CityTable
         return deadline is long due && possession is long action ? Math.Min(due, action) : deadline ?? possession;
     }
 
-    private bool IsPaused => _roguelite && _state.GetProperty("run").TryGetProperty("pausedAt", out _);
+    private bool IsPaused => _state.GetProperty("run").TryGetProperty("pausedAt", out _);
 
     private long? NextPossession() =>
-        _roguelite && !IsPaused && _state.GetProperty("run").TryGetProperty("possessionAt", out var at) ? at.GetInt64() : null;
+        !IsPaused && _state.GetProperty("run").TryGetProperty("possessionAt", out var at) ? at.GetInt64() : null;
 
     private long? NextDeadline()
     {
-        if (!_roguelite || IsPaused || _state.GetProperty("phase").GetString() == "over") return null;
+        if (IsPaused || _state.GetProperty("phase").GetString() == "over") return null;
         var run = _state.GetProperty("run");
         var draft = run.GetProperty("draft");
         if (draft.ValueKind == JsonValueKind.Object) return null;
@@ -59,7 +57,7 @@ internal sealed class CityTable
 
     public void Restart() => Update(Read("new", null, new
     {
-        count = _capacity, roguelite = _roguelite, seed = RandomNumberGenerator.GetInt32(1, int.MaxValue)
+        count = _capacity, seed = RandomNumberGenerator.GetInt32(1, int.MaxValue)
     })!.Value);
 
     public bool Play(string type, JsonElement data, int seat, long now)
